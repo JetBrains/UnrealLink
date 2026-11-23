@@ -2,22 +2,28 @@ package com.jetbrains.rider.plugins.unreal.test.cases.mcp
 
 import com.jetbrains.rider.plugins.unreal.mcp.LogFilter
 import com.jetbrains.rider.plugins.unreal.mcp.UnrealLogBuffer
+import com.jetbrains.rider.test.annotations.Subsystem
+import com.jetbrains.rider.test.annotations.report.ChecklistItems
+import com.jetbrains.rider.test.reporting.SubsystemConstants
 import com.jetbrains.rider.test.shared.constants.TeamCityTags
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+@Subsystem(SubsystemConstants.UNREAL_LINK)
 @Tag(TeamCityTags.GameDev.Unreal.Link.General)
 class UnrealLogBufferTest {
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Clears the log and drops the oldest entries when full"])
     fun `empty buffer returns empty list`() {
         val buffer = UnrealLogBuffer.createForTest()
         assertEquals(emptyList(), buffer.query(LogFilter()))
     }
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Filters by category, verbosity, time and regex"])
     fun `category filter matches exactly`() {
         val buffer = UnrealLogBuffer.createForTest()
         buffer.addForTest("Log", "LogTemp", "hello")
@@ -28,6 +34,7 @@ class UnrealLogBufferTest {
     }
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Filters by category, verbosity, time and regex"])
     fun `verbosity filter excludes lower-priority entries`() {
         val buffer = UnrealLogBuffer.createForTest()
         buffer.addForTest("Log", "LogTemp", "verbose-msg")
@@ -39,6 +46,7 @@ class UnrealLogBufferTest {
     }
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Returns only the most recent entries"])
     fun `count limits returned entries to most recent`() {
         val buffer = UnrealLogBuffer.createForTest()
         repeat(10) { buffer.addForTest("Log", "LogTemp", "msg$it") }
@@ -48,6 +56,7 @@ class UnrealLogBufferTest {
     }
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Clears the log and drops the oldest entries when full"])
     fun `clear removes all entries`() {
         val buffer = UnrealLogBuffer.createForTest()
         buffer.addForTest("Log", "LogTemp", "msg")
@@ -56,6 +65,7 @@ class UnrealLogBufferTest {
     }
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Filters by category, verbosity, time and regex"])
     fun `sinceTimestampMs filter excludes older entries`() {
         val buffer = UnrealLogBuffer.createForTest()
         // Capture both timestamps before/after a marker so the marker sits strictly between them
@@ -70,6 +80,7 @@ class UnrealLogBufferTest {
     }
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Filters by category, verbosity, time and regex"])
     fun `pattern filter matches regex against message`() {
         val buffer = UnrealLogBuffer.createForTest()
         buffer.addForTest("Log", "LogTemp", "PIE started for level Lyra_Default")
@@ -89,6 +100,7 @@ class UnrealLogBufferTest {
     }
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Filters by category, verbosity, time and regex"])
     fun `pattern combines with category and verbosity filters via AND`() {
         val buffer = UnrealLogBuffer.createForTest()
         buffer.addForTest("Log", "LogTemp", "alpha frame 1")
@@ -107,6 +119,7 @@ class UnrealLogBufferTest {
     }
 
     @Test
+    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Clears the log and drops the oldest entries when full"])
     fun `buffer evicts oldest entries when MAX_ENTRIES exceeded`() {
         val buffer = UnrealLogBuffer.createForTest()
         val overflow = 5
