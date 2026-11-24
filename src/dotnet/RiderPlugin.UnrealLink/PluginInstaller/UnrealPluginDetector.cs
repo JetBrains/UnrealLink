@@ -115,9 +115,18 @@ namespace RiderPlugin.UnrealLink.PluginInstaller
                             }
 
                             // Gather data about Project plugins
+                            var engineFolder = installInfo.EngineRoot.Combine("Engine");
                             foreach (var uprojectName in uprojectNames)
                             {
                                 var uprojectPath = myProjectsTracker.GetUProjectByName(uprojectName);
+                                // A .uproject inside the Engine folder is a program or a test of the engine, not a game.
+                                // The engine project of a UE 5.9 solution holds one: Platforms/Wasm/.../UE59WebTest.uproject.
+                                if (uprojectPath.StartsWith(engineFolder))
+                                {
+                                    myLogger.Info($"[UnrealLink]: {uprojectPath} is inside the engine, it is not a game project");
+                                    continue;
+                                }
+
                                 var gameRoot = uprojectPath.Parent;
                                 myLogger.Info($"[UnrealLink]: Looking for plugin in {gameRoot}");
                                 var upluginFolder = riderLinkFolders.Find(path => path.StartsWith(gameRoot));
