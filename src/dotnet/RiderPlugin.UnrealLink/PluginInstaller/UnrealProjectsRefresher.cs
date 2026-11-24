@@ -102,17 +102,23 @@ namespace RiderPlugin.UnrealLink.PluginInstaller
             // uproject earlier in the session (RIDER-143269).
             if (isUserInitiated) ourProjectsWhereUvsTimedOut.TryRemove(uprojectFile.FullPath, out _);
 
-            var ueVersion = solution.GetComponent<ICppUE4SolutionDetector>().UnrealContext.Value.Version;
-            var pathToUnrealBuildToolBin = CppUE4FolderFinder.GetAbsolutePathToUnrealBuildToolBin(engineRoot, ueVersion);
-
             // 1. If project is under engine root, use GenerateProjectFiles.{extension} first
             if (GenerateProjectFilesCmd(lifetime, solution, unrealHost, uprojectFile, engineRoot)) return;
             // 2. If it's a standalone project, use UnrealVersionSelector
             //    The same way "Generate project files" from context menu of .uproject works
-            if (RegenerateProjectUsingBundledUVS(lifetime, unrealHost, uprojectFile, engineRoot)) return;
-            if (RegenerateProjectUsingSystemUVS(lifetime, solution, unrealHost, uprojectFile)) return;
+            //    UVS finds the engine of the .uproject only among the registered engines. For an engine it cannot find,
+            //    it waits for the user to pick one and does not exit, so such an engine goes straight to UBT.
+            if (IsRegisteredEngine(engineRoot))
+            {
+                if (RegenerateProjectUsingBundledUVS(lifetime, unrealHost, uprojectFile, engineRoot)) return;
+                if (RegenerateProjectUsingSystemUVS(lifetime, solution, unrealHost, uprojectFile)) return;
+            }
+            else
+            {
+                OurLogger.Info($"[UnrealLink]: {engineRoot} is not a registered engine, skipping UnrealVersionSelector");
+            }
             // 3. If UVS is missing or have failed, fallback to UnrealBuildTool
-            if (RegenerateProjectUsingUBT(lifetime, unrealHost, uprojectFile, pathToUnrealBuildToolBin, engineRoot)) return;
+            if (RegenerateProjectUsingUBT(lifetime, unrealHost, uprojectFile, engineRoot)) return;
 
             OurLogger.Warn("[UnrealLink]: Couldn't refresh project files");
             LogFailedRefreshProjectFiles();
@@ -232,15 +238,23 @@ namespace RiderPlugin.UnrealLink.PluginInstaller
         }
 
         private static bool RegenerateProjectUsingUBT(Lifetime lifetime, UnrealHost unrealHost, VirtualFileSystemPath uprojectFile,
-            VirtualFileSystemPath pathToUnrealBuildToolBin, VirtualFileSystemPath engineRoot)
+            VirtualFileSystemPath engineRoot)
         {
             if (uprojectFile.IsNullOrEmpty()) return false;
-            
+
+            // Build.bat runs UBT with the .NET of the engine. UnrealBuildTool.exe needs a .NET installed on the machine.
+            var buildScript = CppUE4FolderFinder.GetPathToBuildScript(engineRoot / "Engine");
+            if (buildScript == null)
+            {
+                OurLogger.Info($"[UnrealLink]: {engineRoot} has no build script");
+                return false;
+            }
+
             bool isInstalledBuild = IsInstalledBuild(engineRoot);
 
             var pipeStreams = CreatePipeStreams(unrealHost, "[UBT]:");
-            var startInfo = CmdUtils.GetProcessStartInfo(pipeStreams, pathToUnrealBuildToolBin,
-                pathToUnrealBuildToolBin.Directory, "-ProjectFiles",
+            var startInfo = CmdUtils.GetProcessStartInfo(pipeStreams, buildScript,
+                buildScript.Directory, "-ProjectFiles",
                 $"-project=\"{uprojectFile.FullPath}\"", "-game", "-progress", isInstalledBuild ? "-rocket" : "-engine");
             try
             {
@@ -269,6 +283,16 @@ namespace RiderPlugin.UnrealLink.PluginInstaller
                     
                 logger.Info(prefix + chunk);
             });
+        }
+
+        private static bool IsRegisteredEngine(VirtualFileSystemPath engineRoot)
+        {
+            foreach (var engine in CppUE4FolderFinder.GetUnrealEngineRoots())
+            {
+                if (Equals(engine.Path, engineRoot)) return true;
+            }
+
+            return false;
         }
 
         private static bool IsInstalledBuild(VirtualFileSystemPath engineRoot)
