@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.invokeLater
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.SimpleToolWindowPanel
+import com.intellij.openapi.util.Disposer
 import com.intellij.ui.components.panels.HorizontalLayout
 import com.jetbrains.rd.util.eol
 import com.jetbrains.rd.util.lifetime.Lifetime
@@ -40,12 +41,7 @@ internal class UnrealLogPanel(val tabModel: String, lifetime: Lifetime, val proj
                     .createBuilder(project)
                     .console as ConsoleViewImpl
 
-            lifetime.bracketIfAlive({
-                // force create console ui
-                consoleView.component
-            }, {
-                consoleView.dispose()
-            })
+            lifetime.onTermination { Disposer.dispose(consoleView) }
 
             return consoleView
 
@@ -66,11 +62,13 @@ internal class UnrealLogPanel(val tabModel: String, lifetime: Lifetime, val proj
 
     init {
         setContent(consoleView)
-        val actionGroup = DefaultActionGroup().apply {
-            addAll(consoleView.createConsoleActions().toList())
+        consoleView.initEditorOnShow {
+            consoleView.scrollTo(0)
+            val actionGroup = DefaultActionGroup(*consoleView.createConsoleActions())
+            val toolbar = ActionManager.getInstance().createActionToolbar(ActionPlaces.TOOLBAR, actionGroup, myVertical)
+            toolbar.targetComponent = this
+            setToolbar(toolbar.component)
         }
-
-        val toolbar = ActionManager.getInstance().createActionToolbar(ActionPlaces.TOOLBAR, actionGroup, myVertical)
 
         val topGroup = DefaultActionGroup().apply {
             add(verbosityFilterActionGroup)
@@ -83,12 +81,7 @@ internal class UnrealLogPanel(val tabModel: String, lifetime: Lifetime, val proj
         topToolbar.targetComponent = topPanel
         topPanel.add(topToolbar.component)
 
-        consoleView.scrollTo(0)
-
         consoleView.add(topPanel, BorderLayout.NORTH)
-        toolbar.targetComponent = this
-        setToolbar(toolbar.component)
-
         logFilter.addFilterChangedListener { filter(); }
 
         val model = project.solution.rdRiderModel
@@ -115,15 +108,22 @@ internal class UnrealLogPanel(val tabModel: String, lifetime: Lifetime, val proj
     }
 
     private fun filter() {
-        val currentScroll = consoleView.editor!!.scrollingModel.verticalScrollOffset
+        val editor = consoleView.editor
+        if (editor == null) {
+            consoleView.clear()
+            logData.forEach(::printImpl)
+            return
+        }
+        val currentScroll = editor.scrollingModel.verticalScrollOffset
         consoleView.clear()
         // clear is not instant; it just adds an internal request in console
         // so schedule filtered content printing on next UI update after clear had been already performed
         invokeLater {
+            if (editor.isDisposed) return@invokeLater
             for (logEvent in logData) {
                 printImpl(logEvent)
             }
-            consoleView.editor!!.scrollingModel.scrollVertically(currentScroll)
+            editor.scrollingModel.scrollVertically(currentScroll)
         }
     }
 
