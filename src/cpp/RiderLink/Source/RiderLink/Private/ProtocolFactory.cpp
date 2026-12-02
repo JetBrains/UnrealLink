@@ -35,6 +35,8 @@
 
 #include "spdlog/sinks/daily_file_sink.h"
 
+#include <stdexcept>
+
 static FString GetLocalAppdataFolder()
 {
     const FString EnvironmentVarName =
@@ -97,6 +99,16 @@ static FString GetPortFileName(const FString& ProjectName, const FString& Projec
     return ProjectName + TEXT("-") + ProjectPathHash + TEXT(".uproject");
 }
 
+// Only deletes the file if it still points to our port
+static void DeletePortFileIfOwned(const FString& PortFileFullPath, const FString& ExpectedContent)
+{
+    FString CurrentContent;
+    if (FFileHelper::LoadFileToString(CurrentContent, *PortFileFullPath) && CurrentContent == ExpectedContent)
+    {
+        IFileManager::Get().Delete(*PortFileFullPath, false, false, true);
+    }
+}
+
 ProtocolFactory::ProtocolFactory(const FString& ProjectName, const FString& ProjectPath):
     ProjectName(ProjectName), ProjectPath(ProjectPath)
 {
@@ -132,7 +144,7 @@ TUniquePtr<rd::Protocol> ProtocolFactory::CreateProtocol(rd::IScheduler* Schedul
 
     auto& PlatformFile = FPlatformFileManager::Get().GetPlatformFile();
     const FString PortFullDirectoryPath = GetPathToPortsFolder();
-    if (PlatformFile.CreateDirectoryTree(*PortFullDirectoryPath) && !IsRunningCommandlet())
+    if (!SocketLifetime->is_terminated() && PlatformFile.CreateDirectoryTree(*PortFullDirectoryPath) && !IsRunningCommandlet())
     {
         const FString ProjectFileName = GetPortFileName(ProjectName, ProjectPath);
         const FString TmpPortFile = TEXT("~") + ProjectFileName;
@@ -140,7 +152,21 @@ TUniquePtr<rd::Protocol> ProtocolFactory::CreateProtocol(rd::IScheduler* Schedul
         const FString PortFileContent = ProjectPath + TEXT("\n") + FString::FromInt(wire->port);
         FFileHelper::SaveStringToFile(PortFileContent, *TmpPortFileFullPath);
         const FString PortFileFullPath = FPaths::Combine(*PortFullDirectoryPath, *ProjectFileName);
-        IFileManager::Get().Move(*PortFileFullPath, *TmpPortFileFullPath, true, true);
+        if (IFileManager::Get().Move(*PortFileFullPath, *TmpPortFileFullPath, true, true))
+        {
+            // The port file lives exactly as long as the socket it advertises.
+            try
+            {
+                SocketLifetime->add_action([PortFileFullPath, PortFileContent]
+                {
+                    DeletePortFileIfOwned(PortFileFullPath, PortFileContent);
+                });
+            }
+            catch (const std::invalid_argument&)
+            {
+                DeletePortFileIfOwned(PortFileFullPath, PortFileContent);
+            }
+        }
     }
     return protocol;
 }
