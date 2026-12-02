@@ -73,8 +73,8 @@ namespace RiderPlugin.UnrealLink
 
                 Directory.CreateDirectory(portDirectoryFullPath);
 
-                var projects = pluginInfo.ProjectPlugins.Select(it => it.ProjectName)
-                    .ToList();
+                var projects = pluginInfo.ProjectPlugins
+                    .Where(it => it.UprojectPath.IsNotEmpty).ToList();
 
                 solution.Locks.Tasks.Queue(myComponentLifetime, () =>
                 {
@@ -91,13 +91,15 @@ namespace RiderPlugin.UnrealLink
                             solution.GetInteractionContext());
                         // Skip changes to temp files
                         if (path.Name.StartsWith("~")) return;
+                        if (!myComponentLifetime.IsAlive) return;
 
-                        if (projects.Contains(path.Name) && myComponentLifetime.IsAlive)
+                        var port = 0;
+                        if (projects.Any(it => TryReadPort(path, it, out port)))
                         {
                             myLogger.Info(
                                 $"FileSystemWatcher event {fileSystemEvent.ChangeType} found \"{path.Name}\"");
                             myLocks.ExecuteOrQueue(myComponentLifetime, "UnrealLink.CreateProtocol",
-                                () => CreateProtocols(path));
+                                () => CreateProtocols(port));
                         }
                     };
 
@@ -108,13 +110,18 @@ namespace RiderPlugin.UnrealLink
                     StartWatcher(watcher);
                 }, callerInfo: CallerInfo.CreateByCurrentContext());
 
-                foreach (var projectName in projects)
+                var portDirectory = VirtualFileSystemPath.Parse(portDirectoryFullPath, InteractionContext.SolutionContext);
+                var portFiles = portDirectory.GetChildFiles("*.uproject")
+                    .OrderByDescending(file => file.FileModificationTimeUtc);
+                foreach (var portFile in portFiles)
                 {
-                    var portFileFullPath =
-                        VirtualFileSystemPath.Parse(portDirectoryFullPath, InteractionContext.SolutionContext) /
-                        projectName;
-                    myLocks.ExecuteOrQueue(myComponentLifetime, "UnrealLink.CreateProtocol",
-                        () => CreateProtocols(portFileFullPath));
+                    var port = 0;
+                    if (projects.Any(it => TryReadPort(portFile, it, out port)))
+                    {
+                        myLocks.ExecuteOrQueue(myComponentLifetime, "UnrealLink.CreateProtocol",
+                            () => CreateProtocols(port));
+                        return;
+                    }
                 }
             });
 
@@ -126,24 +133,75 @@ namespace RiderPlugin.UnrealLink
             watcher.EnableRaisingEvents = true;
         }
 
-        private void CreateProtocols(VirtualFileSystemPath portFileFullPath)
+        /// <summary>
+        /// Reads port from port file ONLY if the portFile belongs to given project, and return true. Otherwise, returns false
+        /// </summary>
+        private bool TryReadPort(VirtualFileSystemPath portFile, UnrealPluginInstallInfo.InstallDescription project, out int port)
         {
-            myLogger.Info($"Trying to read port file {portFileFullPath}");
-            if (!portFileFullPath.ExistsFile) return;
+            port = 0;
+            if (!portFile.Name.Equals(project.ProjectName, StringComparison.OrdinalIgnoreCase) && // older RiderLink version
+                !portFile.Name.StartsWith(project.UprojectPath.NameWithoutExtension + "-", StringComparison.OrdinalIgnoreCase))
+                return false;
 
-            if (!ReadPortFile(portFileFullPath, out var text))
+            myLogger.Info($"Trying to read port file {portFile}");
+            if (!portFile.ExistsFile) return false;
+            
+            if (!ReadPortFile(portFile, out var text))
+                return false;
+
+            var lines = text.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+            string portText;
+            switch (lines.Count)
             {
-                return;
+                case 0:
+                    myLogger.Warn($"[UnrealLink]: Port file {portFile} is empty");
+                    return false;
+                case 1:
+                    // An older RiderLink. Only the file name identifies the project.
+                    if (!portFile.Name.Equals(project.ProjectName, StringComparison.OrdinalIgnoreCase))
+                        return false;
+                    portText = lines[0];
+                    break;
+                default:
+                    // lines[0] - project path; lines[1] - port
+                    var projectPath = VirtualFileSystemPath.TryParse(lines[0], InteractionContext.SolutionContext);
+                    if (projectPath.IsEmpty || !IsSameFile(projectPath, project.UprojectPath))
+                    {
+                        myLogger.Info($"[UnrealLink]: Port file {portFile} is for another project: {lines[0]}");
+                        return false;
+                    }
+
+                    portText = lines[1];
+                    break;
             }
 
-            if (!int.TryParse(text, out var port))
-            {
-                myLogger.Error($"[UnrealLink]: Couldn't parse port from file:{portFileFullPath}, text:{text}");
-                return;
-            }
+            if (int.TryParse(portText, out port))
+                return true;
 
+            myLogger.Error($"[UnrealLink]: Couldn't parse port from file:{portFile}, text:{text}");
+            return false;
+
+        }
+
+        private bool IsSameFile(VirtualFileSystemPath left, VirtualFileSystemPath right)
+        {
+            if (left.Equals(right)) return true;
+
+            try
+            {
+                return FileSystemUtil.GetFinalPathName(left, isDirectory: false)
+                    .Equals(FileSystemUtil.GetFinalPathName(right, isDirectory: false));
+            }
+            catch (Exception exception)
+            {
+                myLogger.Verbose($"[UnrealLink]: Cannot compare {left} and {right}, reason: {exception.Message}");
+                return false;
+            }
+        }
+
+        private void CreateProtocols(int port)
+        {
             var modelLifetime = myConnectionLifetimeProducer.Next();
-            var projectName = portFileFullPath.Name;
 
             myLogger.Info($"Creating SocketWire with port = {port}");
             var wire = new SocketWire.Client(modelLifetime, myDispatcher, port, "UnrealEditorClient");

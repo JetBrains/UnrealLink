@@ -9,7 +9,7 @@
 class ProtocolFactory
 {
 public:
-	explicit ProtocolFactory(const FString& ProjectName);
+	explicit ProtocolFactory(const FString& ProjectName, const FString& ProjectPath);
 
 	std::shared_ptr<rd::SocketWire::Server> CreateWire(rd::IScheduler* Scheduler, rd::Lifetime SocketLifetime);
 	TUniquePtr<rd::Protocol> CreateProtocol(rd::IScheduler* Scheduler, rd::Lifetime SocketLifetime,
@@ -20,4 +20,5 @@ private:
 
 private:
 	FString ProjectName;
+	FString ProjectPath;
 };
