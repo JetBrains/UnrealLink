@@ -13,6 +13,7 @@
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/SecureHash.h"
 
 #if PLATFORM_WINDOWS
 // ReSharper disable once CppUnusedIncludeDirective
@@ -72,13 +73,32 @@ static FString GetPathToPortsFolder()
     return FPaths::Combine(*MiscFilesFolder, TEXT("Ports"));
 }
 
-static FString GetLogFile(const FString& projectName)
+static FString GetProjectPathHash(const FString& ProjectPath)
 {
-    const FString MiscFilesFolder = GetMiscFilesFolder();
-    return FPaths::Combine(*MiscFilesFolder, TEXT("Logs"), projectName + TEXT(".uproject"));
+    FString Normalized = FPaths::ConvertRelativePathToFull(ProjectPath);
+    FPaths::NormalizeFilename(Normalized);
+#if PLATFORM_WINDOWS
+    Normalized.ToLowerInline();
+#endif
+    const FTCHARToUTF8 Utf8(*Normalized);
+    return FMD5::HashBytes(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length());
 }
 
-ProtocolFactory::ProtocolFactory(const FString& ProjectName): ProjectName(ProjectName)
+static FString GetLogFile(const FString& ProjectName, const FString& ProjectPath)
+{
+    const FString MiscFilesFolder = GetMiscFilesFolder();
+    const FString ProjectPathHash = GetProjectPathHash(ProjectPath);
+    return FPaths::Combine(*MiscFilesFolder, TEXT("Logs"), ProjectName + TEXT("-") + ProjectPathHash + TEXT(".uproject"));
+}
+
+static FString GetPortFileName(const FString& ProjectName, const FString& ProjectPath)
+{
+    const FString ProjectPathHash = GetProjectPathHash(ProjectPath);
+    return ProjectName + TEXT("-") + ProjectPathHash + TEXT(".uproject");
+}
+
+ProtocolFactory::ProtocolFactory(const FString& ProjectName, const FString& ProjectPath):
+    ProjectName(ProjectName), ProjectPath(ProjectPath)
 {
     InitRdLogging();
 }
@@ -87,7 +107,7 @@ void ProtocolFactory::InitRdLogging()
 {
     spdlog::set_level(spdlog::level::err);
 #if defined(ENABLE_LOG_FILE) && ENABLE_LOG_FILE == 1
-    const FString LogFile = GetLogFile(ProjectName);
+    const FString LogFile = GetLogFile(ProjectName, ProjectPath);
     const FString Msg = TEXT("[RiderLink] Path to log file: ") + LogFile;
     auto FileLogger = std::make_shared<spdlog::sinks::daily_file_sink_mt>(*LogFile, 23, 59);
     FileLogger->set_level(spdlog::level::trace);
@@ -114,10 +134,11 @@ TUniquePtr<rd::Protocol> ProtocolFactory::CreateProtocol(rd::IScheduler* Schedul
     const FString PortFullDirectoryPath = GetPathToPortsFolder();
     if (PlatformFile.CreateDirectoryTree(*PortFullDirectoryPath) && !IsRunningCommandlet())
     {
-        const FString ProjectFileName = ProjectName + TEXT(".uproject");
+        const FString ProjectFileName = GetPortFileName(ProjectName, ProjectPath);
         const FString TmpPortFile = TEXT("~") + ProjectFileName;
         const FString TmpPortFileFullPath = FPaths::Combine(*PortFullDirectoryPath, *TmpPortFile);
-        FFileHelper::SaveStringToFile(FString::FromInt(wire->port), *TmpPortFileFullPath);
+        const FString PortFileContent = ProjectPath + TEXT("\n") + FString::FromInt(wire->port);
+        FFileHelper::SaveStringToFile(PortFileContent, *TmpPortFileFullPath);
         const FString PortFileFullPath = FPaths::Combine(*PortFullDirectoryPath, *ProjectFileName);
         IFileManager::Get().Move(*PortFileFullPath, *TmpPortFileFullPath, true, true);
     }

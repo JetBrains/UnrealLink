@@ -9,6 +9,7 @@
 #include "Misc/ScopeRWLock.h"
 #include "Modules/ModuleManager.h"
 #include "HAL/Platform.h"
+#include "Misc/Paths.h"
 
 #define LOCTEXT_NAMESPACE "RiderLink"
 
@@ -24,6 +25,11 @@ static FString GetProjectName()
 	return ProjectNameNoExtension;
 }
 
+static FString GetProjectPath()
+{
+	return FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath());
+}
+
 void FRiderLinkModule::ShutdownModule()
 {
 	RIDERLINK_LOG(FLogRiderLinkModule, Verbose, "RiderLink SHUTDOWN START");
@@ -37,7 +43,7 @@ void FRiderLinkModule::StartupModule()
 {
 	RIDERLINK_LOG(FLogRiderLinkModule, Verbose, "RiderLink STARTUP START");
 	
-	ProtocolFactory = MakeUnique<class ProtocolFactory>(GetProjectName());
+	ProtocolFactory = MakeUnique<class ProtocolFactory>(GetProjectName(), GetProjectPath());
 	Scheduler.queue([this]()
 	{
 		InitProtocol();
