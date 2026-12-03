@@ -80,7 +80,7 @@ namespace RiderPlugin.UnrealLink
 
                 myProjects = pluginInfo.ProjectPlugins.Where(it => it.UprojectPath.IsNotEmpty).ToList();
 
-                solution.Locks.Tasks.Queue(myComponentLifetime, () =>
+                solution.Locks.Tasks.Queue(lt, () =>
                 {
                     var watcher = new FileSystemWatcher(myPortDirectoryFullPath)
                     {
@@ -95,7 +95,7 @@ namespace RiderPlugin.UnrealLink
                             solution.GetInteractionContext());
                         // Skip changes to temp files
                         if (path.Name.StartsWith("~")) return;
-                        if (!myComponentLifetime.IsAlive) return;
+                        if (!lt.IsAlive) return;
 
                         var port = 0;
                         if (myProjects.Any(it => TryReadPort(path, it, out port)))
