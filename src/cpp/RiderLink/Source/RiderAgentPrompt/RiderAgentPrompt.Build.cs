@@ -26,9 +26,11 @@ public class RiderAgentPrompt : ModuleRules
                 "CoreUObject",
                 "Engine",
                 "InputCore",
+                "LevelEditor",
                 "Slate",
                 "SlateCore",
-                "RiderLink"
+                "RiderLink",
+                "UnrealEd"
             }
         );
     }

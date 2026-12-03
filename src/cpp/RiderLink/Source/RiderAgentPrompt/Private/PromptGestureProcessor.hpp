@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Framework/Application/IInputProcessor.h"
+#include "Context/PromptContextCollector.h"
 
 /** Fires RdEditorModel::requestPrompt when the user presses Ctrl twice in quick succession in the editor. */
 class FPromptGestureProcessor final : public IInputProcessor
@@ -21,4 +22,5 @@ public:
 
 private:
     double LastCtrlTapTime = 0.0;
+    FPromptContextCollector ContextCollector = FPromptContextCollector::CreateDefault();
 };

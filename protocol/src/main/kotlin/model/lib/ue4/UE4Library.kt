@@ -409,6 +409,14 @@ object UE4Library : Root() {
         field("error", FString)
     }
 
+    val PromptContextItemKind = enum("PromptContextItemKind") { +"Level" }
+
+    val PromptContextItem = structdef("PromptContextItem") {
+        field("kind", PromptContextItemKind)
+        field("displayName", FString)
+        field("path", FString.nullable)
+    }
+
     val PromptRequestKind = enum("PromptRequestKind") {
         +"Overlay"
         +"InRider"
@@ -416,6 +424,7 @@ object UE4Library : Root() {
 
     val PromptContext = structdef("PromptContext") {
         field("kind", PromptRequestKind)
+        field("items", immutableList(PromptContextItem))
     }
 }
 
