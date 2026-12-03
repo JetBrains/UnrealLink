@@ -127,7 +127,11 @@ namespace RiderPlugin.UnrealLink
             watcher.EnableRaisingEvents = true;
         }
 
-        private void ReevaluateConnection(Lifetime lifetime, List<UnrealPluginInstallInfo.InstallDescription> projects)
+        /// <summary>
+        /// Connects to the newest port file of a project in <paramref name="projects"/> whose port is listening.
+        /// Skips <paramref name="excludedPort"/>. Does nothing after <paramref name="lifetime"/> ends.
+        /// </summary>
+        private void ReevaluateConnection(Lifetime lifetime, List<UnrealPluginInstallInfo.InstallDescription> projects, int? excludedPort = null)
         {
             var portDirectory = VirtualFileSystemPath.Parse(myPortDirectoryFullPath, InteractionContext.SolutionContext);
             var portFiles = portDirectory.GetChildFiles("*.uproject")
@@ -139,10 +143,14 @@ namespace RiderPlugin.UnrealLink
 
                 var port = 0;
                 // null means "cannot list the listeners", so every port counts as listening
-                if (projects.Any(it => TryReadPort(portFile, it, out port)) &&
+                if (projects.Any(it => TryReadPort(portFile, it, out port)) && port != excludedPort &&
                     (listeningPorts.Value?.Contains(port) ?? true))
                 {
-                    myLocks.ExecuteOrQueue(lifetime, "UnrealLink.CreateProtocol", () => CreateProtocols(port));
+                    // CreateProtocols can end the lifetime, so do not run it under the lifetime
+                    myLocks.ExecuteOrQueue(myComponentLifetime, "UnrealLink.CreateProtocol", () =>
+                    {
+                        if (lifetime.IsAlive) CreateProtocols(port);
+                    });
                     return;
                 }
             }
@@ -246,18 +254,28 @@ namespace RiderPlugin.UnrealLink
             var protocol = new Protocol("UnrealEditorPlugin", new Serializers(null, null),
                 new Identities(IdKind.Client), myDispatcher, wire, modelLifetime);
 
+            var wasConnected = false;
             wire.Connected.View(modelLifetime, (lf, isConnected) =>
             {
                 RdEditorModel model;
                 if (isConnected)
                 {
                     myLogger.Info("Wire connected");
+                    wasConnected = true;
                     model = ResetModel(lf, protocol);
                 }
                 else
                 {
                     myLogger.Info("Wire disconnected");
                     model = null;
+                    // The initial value is also false. Scan again only after a real connection closes.
+                    if (wasConnected)
+                    {
+                        myLogger.Info($"[UnrealLink]: Looking for another Unreal Editor after the disconnect from port {port}");
+                        var projects = myProjects;
+                        myLocks.Tasks.Queue(lf, () => ReevaluateConnection(lf, projects, excludedPort: port),
+                            callerInfo: CallerInfo.CreateByCurrentContext());
+                    }
                 }
 
                 EditorModel = model;
