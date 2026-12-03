@@ -19,6 +19,7 @@ using JetBrains.ReSharper.Resources.Settings;
 using JetBrains.ReSharper.Resources.Shell;
 using JetBrains.Rider.Model.UIAutomation;
 using JetBrains.Util;
+using JetBrains.ViewModels.UI.Extensions;
 using RiderPlugin.UnrealLink.Model.FrontendBackend;
 using RiderPlugin.UnrealLink.PluginInstaller;
 using RiderPlugin.UnrealLink.Resources;
