@@ -114,7 +114,9 @@ namespace RiderPlugin.UnrealLink
                     StartWatcher(watcher);
                 }, callerInfo: CallerInfo.CreateByCurrentContext());
 
-                ReevaluateConnection();
+                var projects = myProjects;
+                solution.Locks.Tasks.Queue(lt, () => ReevaluateConnection(lt, projects),
+                    callerInfo: CallerInfo.CreateByCurrentContext());
             });
 
             myLogger.Info("RiderBackendToUnrealEditor building finished");
@@ -125,21 +127,22 @@ namespace RiderPlugin.UnrealLink
             watcher.EnableRaisingEvents = true;
         }
 
-        private void ReevaluateConnection()
+        private void ReevaluateConnection(Lifetime lifetime, List<UnrealPluginInstallInfo.InstallDescription> projects)
         {
             var portDirectory = VirtualFileSystemPath.Parse(myPortDirectoryFullPath, InteractionContext.SolutionContext);
             var portFiles = portDirectory.GetChildFiles("*.uproject")
                 .OrderByDescending(file => file.FileModificationTimeUtc);
-            var listeningPorts = new Lazy<HashSet<int>>(GetListeningPorts);
+            var listeningPorts = new Lazy<HashSet<int>>(GetListeningPorts, System.Threading.LazyThreadSafetyMode.None);
             foreach (var portFile in portFiles)
             {
+                if (!lifetime.IsAlive) return;
+
                 var port = 0;
                 // null means "cannot list the listeners", so every port counts as listening
-                if (myProjects.Any(it => TryReadPort(portFile, it, out port)) &&
+                if (projects.Any(it => TryReadPort(portFile, it, out port)) &&
                     (listeningPorts.Value?.Contains(port) ?? true))
                 {
-                    myLocks.ExecuteOrQueue(myComponentLifetime, "UnrealLink.CreateProtocol",
-                        () => CreateProtocols(port));
+                    myLocks.ExecuteOrQueue(lifetime, "UnrealLink.CreateProtocol", () => CreateProtocols(port));
                     return;
                 }
             }
