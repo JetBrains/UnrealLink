@@ -4,6 +4,7 @@
 #include "RiderLogMacros.h"
 #include "IRiderLink.hpp"
 #include "RdEditorModel/RdEditorModel.Pregenerated.h"
+#include "UE4Library/PromptContextItem.Pregenerated.h"
 
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Notifications/NotificationManager.h"
@@ -58,10 +59,11 @@ namespace
     }
 
     /** Call on the game thread. */
-    void RequestPrompt()
+    void RequestPrompt(TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>> Items)
     {
-        RIDERLINK_LOG(FLogRiderAgentPromptModule, Verbose, "Ctrl+Ctrl: requesting the prompt overlay");
-        const bool bQueued = IRiderLinkModule::Get().TryQueueModelAction([](JetBrains::EditorPlugin::RdEditorModel const& Model)
+        check(IsInGameThread());
+        RIDERLINK_LOG(FLogRiderAgentPromptModule, Verbose, "Ctrl+Ctrl: requesting the prompt overlay with %d context items", Items.Num());
+        const bool bQueued = IRiderLinkModule::Get().TryQueueModelAction([Items = MoveTemp(Items)](JetBrains::EditorPlugin::RdEditorModel const& Model)
         {
 #if PLATFORM_WINDOWS
             rd::IProperty<int64_t> const& RiderProcessId = Model.get_riderProcessId();
@@ -77,7 +79,7 @@ namespace
                 return;
             }
 #endif
-            Model.get_requestPrompt().fire(JetBrains::EditorPlugin::PromptContext(JetBrains::EditorPlugin::PromptRequestKind::Overlay));
+            Model.get_requestPrompt().fire(JetBrains::EditorPlugin::PromptContext(JetBrains::EditorPlugin::PromptRequestKind::Overlay, Items));
         });
 
         if (!bQueued)
@@ -126,7 +128,8 @@ bool FPromptGestureProcessor::HandleKeyDownEvent(FSlateApplication& SlateApp, co
     if (Now - LastCtrlTapTime <= DoubleCtrlMaxSeconds)
     {
         LastCtrlTapTime = 0.0;
-        RequestPrompt();
+        // Take the context now: the focus is still where the user pressed Ctrl+Ctrl.
+        RequestPrompt(ContextCollector.Capture());
     }
     else
     {
