@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using JetBrains.Annotations;
 using JetBrains.Application.Parts;
 using JetBrains.Application.Threading;
 using JetBrains.Collections.Viewable;
@@ -35,6 +39,8 @@ namespace RiderPlugin.UnrealLink
         private Lifetime myComponentLifetime;
         private readonly IShellLocks myLocks;
         private SequentialLifetimes myConnectionLifetimeProducer;
+        private readonly string myPortDirectoryFullPath;
+        private List<UnrealPluginInstallInfo.InstallDescription> myProjects = new();
 
         private static string GetPathToPortsFolder()
         {
@@ -64,21 +70,19 @@ namespace RiderPlugin.UnrealLink
             myUnrealHost = unrealHost;
             myLinkResolver = linkResolver;
             myEditorNavigator = editorNavigator;
+            myPortDirectoryFullPath = GetPathToPortsFolder();
 
             myLogger.Info("RiderBackendToUnrealEditor building started");
 
             pluginDetector.InstallInfoProperty.ForEachValue_NotNull(myComponentLifetime, (lt, pluginInfo) =>
             {
-                var portDirectoryFullPath = GetPathToPortsFolder();
+                Directory.CreateDirectory(myPortDirectoryFullPath);
 
-                Directory.CreateDirectory(portDirectoryFullPath);
-
-                var projects = pluginInfo.ProjectPlugins
-                    .Where(it => it.UprojectPath.IsNotEmpty).ToList();
+                myProjects = pluginInfo.ProjectPlugins.Where(it => it.UprojectPath.IsNotEmpty).ToList();
 
                 solution.Locks.Tasks.Queue(myComponentLifetime, () =>
                 {
-                    var watcher = new FileSystemWatcher(portDirectoryFullPath)
+                    var watcher = new FileSystemWatcher(myPortDirectoryFullPath)
                     {
                         NotifyFilter = NotifyFilters.FileName,
                         Filter = "*.uproject",
@@ -94,7 +98,7 @@ namespace RiderPlugin.UnrealLink
                         if (!myComponentLifetime.IsAlive) return;
 
                         var port = 0;
-                        if (projects.Any(it => TryReadPort(path, it, out port)))
+                        if (myProjects.Any(it => TryReadPort(path, it, out port)))
                         {
                             myLogger.Info(
                                 $"FileSystemWatcher event {fileSystemEvent.ChangeType} found \"{path.Name}\"");
@@ -110,19 +114,7 @@ namespace RiderPlugin.UnrealLink
                     StartWatcher(watcher);
                 }, callerInfo: CallerInfo.CreateByCurrentContext());
 
-                var portDirectory = VirtualFileSystemPath.Parse(portDirectoryFullPath, InteractionContext.SolutionContext);
-                var portFiles = portDirectory.GetChildFiles("*.uproject")
-                    .OrderByDescending(file => file.FileModificationTimeUtc);
-                foreach (var portFile in portFiles)
-                {
-                    var port = 0;
-                    if (projects.Any(it => TryReadPort(portFile, it, out port)))
-                    {
-                        myLocks.ExecuteOrQueue(myComponentLifetime, "UnrealLink.CreateProtocol",
-                            () => CreateProtocols(port));
-                        return;
-                    }
-                }
+                ReevaluateConnection();
             });
 
             myLogger.Info("RiderBackendToUnrealEditor building finished");
@@ -131,6 +123,43 @@ namespace RiderPlugin.UnrealLink
         private static void StartWatcher(FileSystemWatcher watcher)
         {
             watcher.EnableRaisingEvents = true;
+        }
+
+        private void ReevaluateConnection()
+        {
+            var portDirectory = VirtualFileSystemPath.Parse(myPortDirectoryFullPath, InteractionContext.SolutionContext);
+            var portFiles = portDirectory.GetChildFiles("*.uproject")
+                .OrderByDescending(file => file.FileModificationTimeUtc);
+            var listeningPorts = new Lazy<HashSet<int>>(GetListeningPorts);
+            foreach (var portFile in portFiles)
+            {
+                var port = 0;
+                // null means "cannot list the listeners", so every port counts as listening
+                if (myProjects.Any(it => TryReadPort(portFile, it, out port)) &&
+                    (listeningPorts.Value?.Contains(port) ?? true))
+                {
+                    myLocks.ExecuteOrQueue(myComponentLifetime, "UnrealLink.CreateProtocol",
+                        () => CreateProtocols(port));
+                    return;
+                }
+            }
+        }
+
+        [CanBeNull]
+        private HashSet<int> GetListeningPorts()
+        {
+            try
+            {
+                return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
+                    .Where(endpoint => endpoint.Address.Equals(IPAddress.Loopback) || endpoint.Address.Equals(IPAddress.Any))
+                    .Select(endpoint => endpoint.Port)
+                    .ToHashSet();
+            }
+            catch (Exception exception)
+            {
+                myLogger.Verbose($"[UnrealLink]: Cannot list TCP listeners, reason: {exception.Message}");
+                return null;
+            }
         }
 
         /// <summary>
