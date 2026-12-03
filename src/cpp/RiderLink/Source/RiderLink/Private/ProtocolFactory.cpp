@@ -86,17 +86,16 @@ static FString GetProjectPathHash(const FString& ProjectPath)
     return FMD5::HashBytes(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length());
 }
 
-static FString GetLogFile(const FString& ProjectName, const FString& ProjectPath)
-{
-    const FString MiscFilesFolder = GetMiscFilesFolder();
-    const FString ProjectPathHash = GetProjectPathHash(ProjectPath);
-    return FPaths::Combine(*MiscFilesFolder, TEXT("Logs"), ProjectName + TEXT("-") + ProjectPathHash + TEXT(".uproject"));
-}
-
-static FString GetPortFileName(const FString& ProjectName, const FString& ProjectPath)
+static FString GetUniqueProjectFileName(const FString& ProjectName, const FString& ProjectPath)
 {
     const FString ProjectPathHash = GetProjectPathHash(ProjectPath);
     return ProjectName + TEXT("-") + ProjectPathHash + TEXT(".uproject");
+}
+
+static FString GetLogFile(const FString& ProjectName, const FString& ProjectPath)
+{
+    const FString MiscFilesFolder = GetMiscFilesFolder();
+    return FPaths::Combine(*MiscFilesFolder, TEXT("Logs"), GetUniqueProjectFileName(ProjectName, ProjectPath));
 }
 
 // Only deletes the file if it still points to our port
@@ -146,7 +145,7 @@ TUniquePtr<rd::Protocol> ProtocolFactory::CreateProtocol(rd::IScheduler* Schedul
     const FString PortFullDirectoryPath = GetPathToPortsFolder();
     if (!SocketLifetime->is_terminated() && PlatformFile.CreateDirectoryTree(*PortFullDirectoryPath) && !IsRunningCommandlet())
     {
-        const FString ProjectFileName = GetPortFileName(ProjectName, ProjectPath);
+        const FString ProjectFileName = GetUniqueProjectFileName(ProjectName, ProjectPath);
         const FString TmpPortFile = TEXT("~") + ProjectFileName;
         const FString TmpPortFileFullPath = FPaths::Combine(*PortFullDirectoryPath, *TmpPortFile);
         const FString PortFileContent = ProjectPath + TEXT("\n") + FString::FromInt(wire->port);
