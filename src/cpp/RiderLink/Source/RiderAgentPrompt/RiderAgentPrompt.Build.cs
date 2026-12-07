@@ -23,6 +23,7 @@ public class RiderAgentPrompt : ModuleRules
         PrivateDependencyModuleNames.AddRange(
             new string[]
             {
+                "ContentBrowser",
                 "CoreUObject",
                 "Engine",
                 "InputCore",
@@ -33,5 +34,11 @@ public class RiderAgentPrompt : ModuleRules
                 "UnrealEd"
             }
         );
+
+        if (Target.Version.MajorVersion >= 5)
+        {
+            // The virtual folder paths of the content browser.
+            PrivateDependencyModuleNames.Add("ContentBrowserData");
+        }
     }
 }

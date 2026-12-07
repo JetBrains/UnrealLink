@@ -411,14 +411,25 @@ object UE4Library : Root() {
 
     val PromptContextItemKind = enum("PromptContextItemKind") {
         +"Actor"
+        +"Asset"
+        +"Class"
         +"Component"
+        +"Folder"
         +"Level"
+    }
+
+    val PromptContextAttribute = structdef("PromptContextAttribute") {
+        field("name", FString)
+        field("value", FString)
     }
 
     val PromptContextItem = structdef("PromptContextItem") {
         field("kind", PromptContextItemKind)
         field("displayName", FString)
         field("path", FString.nullable)
+        field("attributes", immutableList(PromptContextAttribute)).doc(
+            "The other facts about the object that the agent can use, for example className for assets."
+        )
     }
 
     val PromptContextOmission = structdef("PromptContextOmission") {

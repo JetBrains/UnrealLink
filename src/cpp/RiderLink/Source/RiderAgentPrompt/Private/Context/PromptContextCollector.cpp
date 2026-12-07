@@ -2,6 +2,7 @@
 
 #include "PromptFocusContext.h"
 #include "PromptScopeResolver.h"
+#include "Providers/ContentBrowserContextProvider.h"
 #include "Providers/LevelEditorContextProvider.h"
 #include "RiderAgentPrompt.h"
 #include "RiderLogMacros.h"
@@ -10,6 +11,7 @@ FPromptContextCollector FPromptContextCollector::CreateDefault()
 {
     FPromptContextCollector Collector;
     Collector.RegisterProvider(MakeUnique<FLevelEditorContextProvider>());
+    Collector.RegisterProvider(MakeUnique<FContentBrowserContextProvider>());
     return Collector;
 }
 
