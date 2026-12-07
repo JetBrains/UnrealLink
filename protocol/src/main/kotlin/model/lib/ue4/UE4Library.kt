@@ -409,7 +409,11 @@ object UE4Library : Root() {
         field("error", FString)
     }
 
-    val PromptContextItemKind = enum("PromptContextItemKind") { +"Level" }
+    val PromptContextItemKind = enum("PromptContextItemKind") {
+        +"Actor"
+        +"Component"
+        +"Level"
+    }
 
     val PromptContextItem = structdef("PromptContextItem") {
         field("kind", PromptContextItemKind)
