@@ -19,7 +19,7 @@ namespace
 
     rd::Wrapper<PromptContextItem> MakeItem(const PromptContextItemKind Kind, const FString& DisplayName, const UObject& Object)
     {
-        return PromptContextItem(Kind, DisplayName, rd::optional<FString>(Object.GetPathName()));
+        return PromptContextItem(Kind, DisplayName, rd::optional<FString>(Object.GetPathName()), {});
     }
 
     /**
@@ -66,7 +66,8 @@ void FLevelEditorContextProvider::Collect(const FPromptScopeTarget&, FPromptCont
     Context.AddItem(PromptContextItem(
         PromptContextItemKind::Level,
         World->GetMapName(),
-        bIsSaved ? rd::optional<FString>(PackageName) : rd::optional<FString>()));
+        bIsSaved ? rd::optional<FString>(PackageName) : rd::optional<FString>(),
+        {}));
 
     AddSelected<AActor>(Context, GEditor->GetSelectedActors(), *World, PromptContextItemKind::Actor,
         [](const AActor& Actor) { return Actor.GetActorLabel(); });

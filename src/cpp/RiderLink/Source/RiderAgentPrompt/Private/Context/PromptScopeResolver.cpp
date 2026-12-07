@@ -1,24 +1,14 @@
 #include "PromptScopeResolver.h"
 
 #include "Editor.h"
+#include "EngineNames.h"
+#include "Framework/Docking/TabManager.h"
 #include "LevelEditor.h"
 #include "Modules/ModuleManager.h"
 #include "Widgets/SWidget.h"
 
 namespace
 {
-    /** The engine names that the scopes are recognized by. */
-    namespace EngineNames
-    {
-        /** The module of FLevelEditorModule. */
-        const FName LevelEditorModule = TEXT("LevelEditor");
-
-        // Widget types
-
-        /** Editor/ContentBrowser/Private/SContentBrowser.h */
-        const FName ContentBrowserWidget = TEXT("SContentBrowser");
-    }
-
     /**
      * The panels that are a scope on their own, wherever they are: in a tab, docked anywhere, or in a status bar drawer.
      * A drawer is in an overlay of its window, out of every tab, so look for the panel widget, not for its tab.
