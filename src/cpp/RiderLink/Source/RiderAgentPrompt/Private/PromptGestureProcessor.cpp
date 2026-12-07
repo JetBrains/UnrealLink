@@ -4,7 +4,7 @@
 #include "RiderLogMacros.h"
 #include "IRiderLink.hpp"
 #include "RdEditorModel/RdEditorModel.Pregenerated.h"
-#include "UE4Library/PromptContextItem.Pregenerated.h"
+#include "UE4Library/PromptContext.Pregenerated.h"
 
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Notifications/NotificationManager.h"
@@ -59,11 +59,13 @@ namespace
     }
 
     /** Call on the game thread. */
-    void RequestPrompt(TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>> Items)
+    void RequestPrompt(FPromptContextBuilder ContextBuilder)
     {
         check(IsInGameThread());
-        RIDERLINK_LOG(FLogRiderAgentPromptModule, Verbose, "Ctrl+Ctrl: requesting the prompt overlay with %d context items", Items.Num());
-        const bool bQueued = IRiderLinkModule::Get().TryQueueModelAction([Items = MoveTemp(Items)](JetBrains::EditorPlugin::RdEditorModel const& Model)
+        RIDERLINK_LOG(FLogRiderAgentPromptModule, Verbose, "Ctrl+Ctrl: requesting the prompt overlay with %d context items", ContextBuilder.NumItems());
+        JetBrains::EditorPlugin::PromptContext Context =
+            MoveTemp(ContextBuilder).Build(JetBrains::EditorPlugin::PromptRequestKind::Overlay);
+        const bool bQueued = IRiderLinkModule::Get().TryQueueModelAction([Context = MoveTemp(Context)](JetBrains::EditorPlugin::RdEditorModel const& Model)
         {
 #if PLATFORM_WINDOWS
             rd::IProperty<int64_t> const& RiderProcessId = Model.get_riderProcessId();
@@ -79,7 +81,7 @@ namespace
                 return;
             }
 #endif
-            Model.get_requestPrompt().fire(JetBrains::EditorPlugin::PromptContext(JetBrains::EditorPlugin::PromptRequestKind::Overlay, Items));
+            Model.get_requestPrompt().fire(Context);
         });
 
         if (!bQueued)

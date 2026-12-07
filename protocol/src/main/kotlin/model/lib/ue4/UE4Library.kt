@@ -421,6 +421,11 @@ object UE4Library : Root() {
         field("path", FString.nullable)
     }
 
+    val PromptContextOmission = structdef("PromptContextOmission") {
+        field("kind", PromptContextItemKind)
+        field("count", int)
+    }
+
     val PromptRequestKind = enum("PromptRequestKind") {
         +"Overlay"
         +"InRider"
@@ -429,6 +434,9 @@ object UE4Library : Root() {
     val PromptContext = structdef("PromptContext") {
         field("kind", PromptRequestKind)
         field("items", immutableList(PromptContextItem))
+        field("omitted", immutableList(PromptContextOmission)).doc(
+            "The number of items of each kind that the editor found but did not send. A kind has an entry only when the editor cut it."
+        )
     }
 }
 

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Templates/UniquePtr.h"
+#include "PromptContextBuilder.h"
 #include "Providers/IPromptContextProvider.h"
 
 /**
@@ -11,8 +12,6 @@
 class FPromptContextCollector
 {
 public:
-    using PromptContextItem = IPromptContextProvider::PromptContextItem;
-
     /** @return a collector with the providers of all supported scopes. */
     static FPromptContextCollector CreateDefault();
 
@@ -20,7 +19,7 @@ public:
     void RegisterProvider(TUniquePtr<IPromptContextProvider> Provider);
 
     /** Call on the game thread. @return the context of the focused scope, empty if no scope has the focus. */
-    TArray<rd::Wrapper<PromptContextItem>> Capture() const;
+    FPromptContextBuilder Capture() const;
 
 private:
     TMap<EPromptContextScope, TUniquePtr<IPromptContextProvider>> Providers;

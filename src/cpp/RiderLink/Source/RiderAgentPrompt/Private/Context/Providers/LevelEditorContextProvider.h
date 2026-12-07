@@ -8,5 +8,5 @@ class FLevelEditorContextProvider final : public IPromptContextProvider
 {
 public:
     virtual EPromptContextScope GetScope() const override { return EPromptContextScope::LevelEditor; }
-    virtual void Collect(const FPromptScopeTarget& Target, TArray<rd::Wrapper<PromptContextItem>>& OutItems) const override;
+    virtual void Collect(const FPromptScopeTarget& Target, FPromptContextBuilder& Context) const override;
 };

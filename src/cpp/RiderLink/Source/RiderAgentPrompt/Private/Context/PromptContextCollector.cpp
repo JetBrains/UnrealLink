@@ -5,7 +5,6 @@
 #include "Providers/LevelEditorContextProvider.h"
 #include "RiderAgentPrompt.h"
 #include "RiderLogMacros.h"
-#include "UE4Library/PromptContextItem.Pregenerated.h"
 
 FPromptContextCollector FPromptContextCollector::CreateDefault()
 {
@@ -22,15 +21,15 @@ void FPromptContextCollector::RegisterProvider(TUniquePtr<IPromptContextProvider
     Providers.Add(Scope, MoveTemp(Provider));
 }
 
-TArray<rd::Wrapper<FPromptContextCollector::PromptContextItem>> FPromptContextCollector::Capture() const
+FPromptContextBuilder FPromptContextCollector::Capture() const
 {
     check(IsInGameThread());
-    TArray<rd::Wrapper<PromptContextItem>> Items;
+    FPromptContextBuilder Context;
     const TOptional<FPromptScopeTarget> Target = FPromptScopeResolver::Resolve(FPromptFocusContext::Capture());
     if (!Target.IsSet())
     {
         RIDERLINK_LOG(FLogRiderAgentPromptModule, Verbose, "No known scope has the focus, the prompt gets no editor context");
-        return Items;
+        return Context;
     }
 
     const EPromptContextScope Scope = Target->Scope;
@@ -39,11 +38,11 @@ TArray<rd::Wrapper<FPromptContextCollector::PromptContextItem>> FPromptContextCo
     {
         RIDERLINK_LOG(FLogRiderAgentPromptModule, Verbose, "The focused scope is %ls, it has no context provider yet",
             LexToString(Scope));
-        return Items;
+        return Context;
     }
 
-    (*Provider)->Collect(Target.GetValue(), Items);
+    (*Provider)->Collect(Target.GetValue(), Context);
     RIDERLINK_LOG(FLogRiderAgentPromptModule, Verbose, "The focused scope is %ls, collected %d context items",
-        LexToString(Scope), Items.Num());
-    return Items;
+        LexToString(Scope), Context.NumItems());
+    return Context;
 }

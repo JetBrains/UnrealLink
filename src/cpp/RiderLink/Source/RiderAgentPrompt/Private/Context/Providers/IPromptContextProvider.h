@@ -2,17 +2,9 @@
 
 #include "CoreMinimal.h"
 #include "Context/PromptContextScope.h"
-#include "types/wrapper.h"
 
+class FPromptContextBuilder;
 struct FPromptScopeTarget;
-
-namespace JetBrains
-{
-namespace EditorPlugin
-{
-    class PromptContextItem;
-}
-}
 
 /**
  * Gives the prompt context of one EPromptContextScope.
@@ -21,12 +13,10 @@ namespace EditorPlugin
 class IPromptContextProvider
 {
 public:
-    using PromptContextItem = JetBrains::EditorPlugin::PromptContextItem;
-
     virtual ~IPromptContextProvider() = default;
 
     virtual EPromptContextScope GetScope() const = 0;
 
-    /** Adds the context items of the focused scope. Target.Scope is always GetScope(). */
-    virtual void Collect(const FPromptScopeTarget& Target, TArray<rd::Wrapper<PromptContextItem>>& OutItems) const = 0;
+    /** Adds the context of the focused scope to Context. Target.Scope is always GetScope(). */
+    virtual void Collect(const FPromptScopeTarget& Target, FPromptContextBuilder& Context) const = 0;
 };
