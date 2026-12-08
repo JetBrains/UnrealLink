@@ -414,8 +414,9 @@ object UE4Library : Root() {
         +"Asset"
         +"Class"
         +"Component"
-        +"Folder"
+        +"ContentFolder"
         +"Level"
+        +"SourceFolder"
     }
 
     val PromptContextAttribute = structdef("PromptContextAttribute") {

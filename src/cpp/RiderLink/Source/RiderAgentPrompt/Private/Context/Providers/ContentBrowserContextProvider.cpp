@@ -13,10 +13,9 @@
 #include "Context/EngineNames.h"
 #include "UObject/Class.h"
 
-#if ENGINE_MAJOR_VERSION >= 5
 #include "ContentBrowserDataSubsystem.h"
+#include "ContentBrowserItem.h"
 #include "IContentBrowserDataModule.h"
-#endif
 
 #define RIDER_UE_5_1_OR_LATER (ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 1))
 #define RIDER_UE_5_6_OR_LATER (ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 6))
@@ -156,9 +155,33 @@ namespace
         return FPackageName::IsValidPath(OutPath + TEXT("/"));
     }
 
-    rd::Wrapper<PromptContextItem> MakeFolderItem(const FString& Path)
+    /**
+     * Converts a folder path of the content browser to the absolute path of its folder on disk,
+     * for example /All/C++ Classes/MyGame/Public to C:/Projects/MyGame/Source/MyGame/Public.
+     * @return false for a folder that has no existing folder on disk, for example the C++ Classes root.
+     */
+    bool TryGetSourceFolderPath(const FString& BrowserPath, FString& OutPath)
     {
-        return PromptContextItem(PromptContextItemKind::Folder, FPaths::GetPathLeaf(Path), rd::optional<FString>(Path), FAttributes());
+        const UContentBrowserDataSubsystem* Data = IContentBrowserDataModule::Get().GetSubsystem();
+        if (!Data)
+        {
+            return false;
+        }
+
+        const FContentBrowserItem Item = Data->GetItemAtPath(FName(*BrowserPath), EContentBrowserItemTypeFilter::IncludeFolders);
+        FString DiskPath;
+        if (!Item.IsValid() || !Item.GetItemPhysicalPath(DiskPath) || !FPaths::DirectoryExists(DiskPath))
+        {
+            return false;
+        }
+
+        OutPath = FPaths::ConvertRelativePathToFull(DiskPath);
+        return true;
+    }
+
+    rd::Wrapper<PromptContextItem> MakeFolderItem(const PromptContextItemKind Kind, const FString& Path)
+    {
+        return PromptContextItem(Kind, FPaths::GetPathLeaf(Path), rd::optional<FString>(Path), FAttributes());
     }
 
     /** Adds the selected entries up to MaxSelectedEntries of all kinds together, and counts the rest of each kind as omitted. */
@@ -174,7 +197,11 @@ namespace
                 FString Path;
                 if (TryGetContentFolderPath(BrowserPath, Path))
                 {
-                    Add(PromptContextItemKind::Folder, [&Path] { return MakeFolderItem(Path); });
+                    Add(PromptContextItemKind::ContentFolder, [&Path] { return MakeFolderItem(PromptContextItemKind::ContentFolder, Path); });
+                }
+                else if (TryGetSourceFolderPath(BrowserPath, Path))
+                {
+                    Add(PromptContextItemKind::SourceFolder, [&Path] { return MakeFolderItem(PromptContextItemKind::SourceFolder, Path); });
                 }
             }
         }
