@@ -3,14 +3,11 @@
 #include "Context/PromptContextBuilder.h"
 
 #include "AssetRegistry/AssetData.h"
-#include "ContentBrowserModule.h"
-#include "IContentBrowserSingleton.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
-#include "Modules/ModuleManager.h"
 #include "Runtime/Launch/Resources/Version.h"
 #include "SourceCodeNavigation.h"
-#include "Context/EngineNames.h"
+#include "Context/PromptScopeResolver.h"
 #include "UObject/Class.h"
 
 #include "ContentBrowserDataSubsystem.h"
@@ -18,7 +15,6 @@
 #include "IContentBrowserDataModule.h"
 
 #define RIDER_UE_5_1_OR_LATER (ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 1))
-#define RIDER_UE_5_6_OR_LATER (ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 6))
 
 namespace
 {
@@ -44,32 +40,6 @@ namespace
         {
             Attributes.Add(PromptContextAttribute(Name, Value));
         }
-    }
-
-    /**
-     * @return true if reading the selection cannot change what the content browser shows.
-     *
-     * In UE 5.6+ a content browser can show other content sources besides Project, and the public selection getters
-     * force-switch the browser back to Project before they read.
-     * Without this check, pressing Ctrl+Ctrl would switch the user's browser away from the source they are looking at.
-     */
-    bool CanReadSelectionSafely(IContentBrowserSingleton& ContentBrowser)
-    {
-#if RIDER_UE_5_6_OR_LATER
-        // If other sources are active, the selection getters will force-switch the browser back to Project before reading.
-        bool bHasOtherSources = false;
-        ContentBrowser.ForEachContentSourceFactory(
-            [&bHasOtherSources](const FName&, const IContentBrowserSingleton::FContentSourceFactory&) { bHasOtherSources = true; });
-        if (!bHasOtherSources)
-        {
-            return true;
-        }
-
-        // TODO: enable selection read if legacy content source is active.
-        return false;
-#else
-        return true;
-#endif
     }
 
     FString GetObjectPath(const FAssetData& Asset)
@@ -242,31 +212,18 @@ namespace
     };
 }
 
-void FContentBrowserContextProvider::Collect(const FPromptScopeTarget&, FPromptContextBuilder& Context) const
+void FContentBrowserContextProvider::Collect(const FPromptScopeTarget& Target, FPromptContextBuilder& Context) const
 {
-    // Do not load the module: if it is not loaded, no content browser is open.
-    FContentBrowserModule* Module = FModuleManager::GetModulePtr<FContentBrowserModule>(EngineNames::ContentBrowserModule);
-    if (!Module)
-    {
-        return;
-    }
-
-    IContentBrowserSingleton& ContentBrowser = Module->Get();
-    if (!ContentBrowser.HasPrimaryContentBrowser() || !CanReadSelectionSafely(ContentBrowser))
+    TArray<FAssetData> Assets;
+    TArray<FString> Folders;
+    if (!Target.ContentBrowserSelection.Read(Assets, Folders))
     {
         return;
     }
 
     FSelectedEntries Entries(Context);
-
-    TArray<FString> Folders;
-    ContentBrowser.GetSelectedFolders(Folders);
     Entries.AddFolders(Folders);
-
-    TArray<FAssetData> Assets;
-    ContentBrowser.GetSelectedAssets(Assets);
     Entries.AddAssets(Assets);
 }
 
 #undef RIDER_UE_5_1_OR_LATER
-#undef RIDER_UE_5_6_OR_LATER

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ContentBrowserTracker.h"
 #include "Misc/Optional.h"
 #include "PromptContextScope.h"
 #include "PromptFocusContext.h"
@@ -18,6 +19,9 @@ struct FPromptScopeTarget
 
     /** The assets that AssetEditor edits. */
     TArray<UObject*> Assets;
+
+    /** For the content browser scope: the selection of the focused content browser. */
+    FContentBrowserSelection ContentBrowserSelection;
 };
 
 /**
