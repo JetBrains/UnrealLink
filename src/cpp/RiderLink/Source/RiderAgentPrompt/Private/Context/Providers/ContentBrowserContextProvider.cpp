@@ -7,12 +7,14 @@
 #include "Misc/Paths.h"
 #include "Runtime/Launch/Resources/Version.h"
 #include "SourceCodeNavigation.h"
-#include "Context/PromptScopeResolver.h"
 #include "UObject/Class.h"
 
 #include "ContentBrowserDataSubsystem.h"
 #include "ContentBrowserItem.h"
 #include "IContentBrowserDataModule.h"
+#include "Context/ContentBrowserTracker.h"
+#include "Context/PromptFocusContext.h"
+#include "Widgets/SWidget.h"
 
 #define RIDER_UE_5_1_OR_LATER (ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 1))
 
@@ -212,11 +214,24 @@ namespace
     };
 }
 
-void FContentBrowserContextProvider::Collect(const FPromptScopeTarget& Target, FPromptContextBuilder& Context) const
+TOptional<FContentBrowserSelection> FContentBrowserContextProvider::MatchFocus(const FPromptFocusContext& Focus) const
+{
+    FContentBrowserSelection Selection;
+    for (TSharedPtr<SWidget> Widget = Focus.FocusedWidget; Widget.IsValid(); Widget = Widget->GetParentWidget())
+    {
+        if (FContentBrowserTracker::FindBrowser(*Widget, Selection))
+        {
+            return Selection;
+        }
+    }
+    return {};
+}
+
+void FContentBrowserContextProvider::Collect(const FContentBrowserSelection& Selection, FPromptContextBuilder& Context) const
 {
     TArray<FAssetData> Assets;
     TArray<FString> Folders;
-    if (!Target.ContentBrowserSelection.Read(Assets, Folders))
+    if (!Selection.Read(Assets, Folders))
     {
         return;
     }
