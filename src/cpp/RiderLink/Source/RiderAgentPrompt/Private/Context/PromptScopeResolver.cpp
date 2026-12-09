@@ -1,29 +1,22 @@
 #include "PromptScopeResolver.h"
 
+#include "ContentBrowserTracker.h"
 #include "Editor.h"
 #include "EngineNames.h"
-#include "Framework/Docking/TabManager.h"
 #include "LevelEditor.h"
 #include "Modules/ModuleManager.h"
 #include "Widgets/SWidget.h"
 
 namespace
 {
-    /**
-     * The panels that are a scope on their own, wherever they are: in a tab, docked anywhere, or in a status bar drawer.
-     * A drawer is in an overlay of its window, out of every tab, so look for the panel widget, not for its tab.
-     */
-    TOptional<EPromptContextScope> GetPanelScope(const FPromptFocusContext& Focus)
+    TOptional<EPromptContextScope> GetContentBrowserScope(const FPromptFocusContext& Focus, FContentBrowserSelection& OutContentBrowserSelection)
     {
-        static const TMap<FName, EPromptContextScope> Scopes = {
-            { EngineNames::ContentBrowserWidget, EPromptContextScope::ContentBrowser },
-        };
         // The panel nearest to the focused widget wins.
         for (TSharedPtr<SWidget> Widget = Focus.FocusedWidget; Widget.IsValid(); Widget = Widget->GetParentWidget())
         {
-            if (const EPromptContextScope* Scope = Scopes.Find(Widget->GetType()))
+            if (FContentBrowserTracker::FindBrowser(*Widget, OutContentBrowserSelection))
             {
-                return *Scope;
+                return EPromptContextScope::ContentBrowser;
             }
         }
         return {};
@@ -54,9 +47,12 @@ TOptional<FPromptScopeTarget> FPromptScopeResolver::Resolve(const FPromptFocusCo
         return {};
     }
 
-    if (const TOptional<EPromptContextScope> PanelScope = GetPanelScope(Focus))
+    FContentBrowserSelection ContentBrowserSelection;
+    if (const TOptional<EPromptContextScope> ContentBrowserScope = GetContentBrowserScope(Focus, ContentBrowserSelection))
     {
-        return MakeTarget(PanelScope.GetValue(), Focus);
+        FPromptScopeTarget Target = MakeTarget(ContentBrowserScope.GetValue(), Focus);
+        Target.ContentBrowserSelection = MoveTemp(ContentBrowserSelection);
+        return Target;
     }
 
     if (IsLevelEditorFocused(Focus))
