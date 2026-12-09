@@ -29,6 +29,8 @@ public class RiderAgentPrompt : ModuleRules
                 "Engine",
                 "InputCore",
                 "LevelEditor",
+                "PropertyEditor",
+                "SceneOutliner",
                 "Slate",
                 "SlateCore",
                 "RiderLink",
