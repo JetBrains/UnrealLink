@@ -1,4 +1,4 @@
-<idea-plugin allow-bundled-update="true" require-restart="true">
+<idea-plugin require-restart="true">
     <id>unreal-link</id>
     <name>UnrealLink</name>
     <category>Game Development</category>

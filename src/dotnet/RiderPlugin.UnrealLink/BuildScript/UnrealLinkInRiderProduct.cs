@@ -1,7 +1,4 @@
-using System;
-using System.Linq;
 using JetBrains.Application.BuildScript.Compile;
-using JetBrains.Application.BuildScript.PackageSpecification;
 using JetBrains.Application.BuildScript.Solution;
 using JetBrains.Build;
 using JetBrains.Rider.Backend.BuildScript;
@@ -16,61 +13,27 @@ namespace RiderPlugin.UnrealLink.BuildScript
   {
     public static readonly SubplatformName ThisSubplatformName = new((RelativePath)"Plugins" / "UnrealLink" / "src" / "dotnet");
 
-    public static readonly RelativePath DotFilesFolder = @"plugins\UnrealLink\dotnet";
+    public static readonly RelativePath PluginFolder = RiderLocations.PluginsFolder / "UnrealLink";
 
     public const string ProductTechnicalName = "UnrealLink";
 
-    [BuildStep]
-    public static SubplatformComponentForPackagingFast[] ProductMetaDependency(AllAssembliesOnSources allassSrc)
-    {
-      if (allassSrc.Subplatforms.All(sub => sub.Name != ThisSubplatformName))
-        return Array.Empty<SubplatformComponentForPackagingFast>();
+    public const string PluginId = "unreal-link";
 
-      return new[]
-      {
-        new SubplatformComponentForPackagingFast
-        (
-          ThisSubplatformName,
-          new JetPackageMetadata
-          {
-            Spec = new JetSubplatformSpec
-            {
-              ComplementedProductName = RiderConstants.ProductTechnicalName
-            }
-          }
-        )
-      };
-    }
+    [BuildStep]
+    public static SubplatformComponentForPackagingFast[] ProductMetaDependency(AllAssembliesOnSources allassSrc) =>
+      RiderProductComponents.CreateIfOnSources(allassSrc, ThisSubplatformName);
 
     public class EditorPlugin
     {
       public static readonly SubplatformName EditorSubplatformName = new((RelativePath)"Plugins" / "UnrealLink" / "src" / "cpp");
 
-      public static readonly RelativePath EditorFolder = @"plugins\UnrealLink\EditorPlugin";
+      public static readonly RelativePath EditorFolder = PluginFolder / "EditorPlugin";
 
       public const string ProductTechnicalName = "UnrealLink.EditorPlugin";
 
       [BuildStep]
-      public static SubplatformComponentForPackagingFast[] ProductMetaDependency(AllAssembliesOnSources allassSrc)
-      {
-        if (allassSrc.Subplatforms.All(sub => sub.Name != EditorSubplatformName))
-          return Array.Empty<SubplatformComponentForPackagingFast>();
-
-        return new[]
-        {
-          new SubplatformComponentForPackagingFast
-          (
-            EditorSubplatformName,
-            new JetPackageMetadata
-            {
-              Spec = new JetSubplatformSpec
-              {
-                ComplementedProductName = RiderConstants.ProductTechnicalName
-              }
-            }
-          )
-        };
-      }
+      public static SubplatformComponentForPackagingFast[] ProductMetaDependency(AllAssembliesOnSources allassSrc) =>
+        RiderProductComponents.CreateIfOnSources(allassSrc, EditorSubplatformName);
     }
   }
 }

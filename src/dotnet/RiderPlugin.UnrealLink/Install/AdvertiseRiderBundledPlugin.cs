@@ -1,5 +1,6 @@
 using JetBrains.Build;
 using RiderPlugin.UnrealLink.BuildScript;
+using JetBrains.Rider.Backend.BuildScript;
 using JetBrains.Rider.Backend.Install;
 
 namespace RiderPlugin.UnrealLink.Install
@@ -14,7 +15,7 @@ namespace RiderPlugin.UnrealLink.Install
         new RiderBundledProductArtifact(
           UnrealLinkInRiderProduct.ProductTechnicalName,
           UnrealLinkInRiderProduct.ThisSubplatformName,
-          UnrealLinkInRiderProduct.DotFilesFolder,
+          RiderLocations.DotFilesFolder,
           allowCommonPluginFiles: false),
         new RiderBundledProductArtifact(
           UnrealLinkInRiderProduct.EditorPlugin.ProductTechnicalName,

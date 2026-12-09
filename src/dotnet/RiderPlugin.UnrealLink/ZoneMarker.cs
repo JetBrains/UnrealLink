@@ -3,6 +3,7 @@ using JetBrains.ReSharper.Feature.Services.Daemon;
 using JetBrains.ReSharper.Psi;
 using JetBrains.Rider.Backend.Env;
 using JetBrains.Rider.Backend.Product;
+using RiderPlugin.UnrealLinkActivator;
 
 namespace RiderPlugin.UnrealLink
 {
@@ -12,7 +13,8 @@ namespace RiderPlugin.UnrealLink
         IRequire<IUnrealEngineZone>,
         IRequire<DaemonZone>,
         IRequire<IRiderFeatureZone>,
-        IRequire<IRiderProductEnvironmentZone>
+        IRequire<IRiderProductEnvironmentZone>,
+        IRequire<IUnrealLinkPluginZone>
     {
     }
 }
