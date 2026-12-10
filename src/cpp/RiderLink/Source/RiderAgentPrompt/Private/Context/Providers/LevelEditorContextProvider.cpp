@@ -17,6 +17,7 @@
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
 #include "SLevelViewport.h"
+#include "UObject/Class.h"
 #include "UObject/Package.h"
 #include "Widgets/Docking/SDockTab.h"
 
@@ -24,11 +25,22 @@
 
 namespace
 {
+    using JetBrains::EditorPlugin::PromptContextAttribute;
     using JetBrains::EditorPlugin::PromptContextItem;
     using JetBrains::EditorPlugin::PromptContextItemKind;
 
     /** The prompt gets at most this many actors and this many components, so that a big selection does not flood it. */
     constexpr int32 MaxSelectedObjects = 20;
+
+    namespace AttributeNames
+    {
+        /** The short name of a native class, for example StaticMeshActor. */
+        const TCHAR* const ClassName = TEXT("className");
+        /** The object path of a Blueprint class. */
+        const TCHAR* const ClassPath = TEXT("classPath");
+    }
+
+    using FAttributes = TArray<rd::Wrapper<PromptContextAttribute>>;
 
     // Focus
 
@@ -227,8 +239,23 @@ namespace
         const PromptContextItemKind Kind = TItemTraits<T>::Kind();
         for (const T* Object : Objects.Items)
         {
+            FAttributes Attributes;
+            if (const UClass* Class = Object->GetClass())
+            {
+                if (Class->HasAnyClassFlags(CLASS_Native))
+                {
+                    Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(AttributeNames::ClassName, Class->GetName()));
+                }
+                else
+                {
+                    Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(AttributeNames::ClassPath, Class->GetPathName()));
+                }
+            }
             Context.AddItem(PromptContextItem(
-                Kind, TItemTraits<T>::DisplayName(*Object), rd::optional<FString>(Object->GetPathName()), {}));
+                Kind,
+                TItemTraits<T>::DisplayName(*Object),
+                rd::optional<FString>(Object->GetPathName()),
+                MoveTemp(Attributes)));
         }
         Context.AddOmitted(Kind, Objects.NumOmitted);
     }
