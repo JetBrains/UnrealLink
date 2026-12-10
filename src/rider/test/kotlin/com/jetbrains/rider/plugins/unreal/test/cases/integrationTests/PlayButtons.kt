@@ -15,7 +15,7 @@ import com.jetbrains.rider.projectView.solution
 import com.jetbrains.rider.test.annotations.RiderTestTimeout
 import com.jetbrains.rider.test.annotations.Solution
 import com.jetbrains.rider.test.annotations.Subsystem
-import com.jetbrains.rider.test.annotations.report.ChecklistItems
+import com.jetbrains.rider.test.annotations.report.ChecklistItem
 import com.jetbrains.rider.test.annotations.report.Feature
 import com.jetbrains.rider.test.reporting.SubsystemConstants
 import com.jetbrains.rider.test.scriptingApi.setConfigurationAndPlatform
@@ -55,7 +55,7 @@ class PlayButtons : UnrealLinkClassLevelBase() {
   private val stopAction: AnAction get() = ActionManager.getInstance().getAction("RiderLink.StopUnreal")
 
   @Test
-  @ChecklistItems(["UnrealLink/Play Controls"])
+  @ChecklistItem("UnrealLink", "Play Controls")
   fun endToEndTest() {
     setConfigurationAndPlatform(project, "Development Editor", "Win64")
     installRiderLink(PluginInstallLocation.Game)

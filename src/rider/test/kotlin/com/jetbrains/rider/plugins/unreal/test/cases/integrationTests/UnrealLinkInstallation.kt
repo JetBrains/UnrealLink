@@ -9,7 +9,7 @@ import com.jetbrains.rider.projectView.solutionDirectoryPath
 import com.jetbrains.rider.test.annotations.RiderTestTimeout
 import com.jetbrains.rider.test.annotations.Solution
 import com.jetbrains.rider.test.annotations.Subsystem
-import com.jetbrains.rider.test.annotations.report.ChecklistItems
+import com.jetbrains.rider.test.annotations.report.ChecklistItem
 import com.jetbrains.rider.test.annotations.report.Feature
 import com.jetbrains.rider.test.unreal.UnrealClassLevelProject
 import com.jetbrains.rider.test.reporting.SubsystemConstants
@@ -139,7 +139,7 @@ class UnrealLinkInstallation : UnrealLinkClassLevelBase() {
   @ParameterizedTest(name = "{0}")
   @MethodSource("installCases")
   @RiderTestTimeout(10, TimeUnit.MINUTES)
-  @ChecklistItems(["UnrealLink/Installation"])
+  @ChecklistItem("UnrealLink", "Installation")
   fun ul(@Suppress("UNUSED_PARAMETER") caseName: String, case: InstallCase) {
     // Extracting into the Engine plugins folder drops un-compiled sources there; only a from-source
     // engine can rebuild its own Editor to pick them up. An installed (EGS) engine can't, which is why

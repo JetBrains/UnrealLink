@@ -7,7 +7,7 @@ import com.jetbrains.rider.UnrealLinkBundle
 import com.jetbrains.rider.plugins.unreal.model.frontendBackend.PluginInstallLocation
 import com.jetbrains.rider.test.annotations.Solution
 import com.jetbrains.rider.test.annotations.Subsystem
-import com.jetbrains.rider.test.annotations.report.ChecklistItems
+import com.jetbrains.rider.test.annotations.report.ChecklistItem
 import com.jetbrains.rider.test.annotations.report.Feature
 import com.jetbrains.rider.test.asserts.shouldBe
 import com.jetbrains.rider.test.asserts.shouldBeTrue
@@ -33,7 +33,7 @@ class RiderLinkNotification : UnrealLinkClassLevelBase() {
   override fun restoreInitialProjectState() {}
 
   @Test
-  @ChecklistItems(["UnrealLink/Installation Notification"])
+  @ChecklistItem("UnrealLink", "Installation Notification")
   fun installNotification() {
     val notification = NotificationsManager.getNotificationsManager()
       .getNotificationsOfType(Notification::class.java, project).single { it.groupId == "OutOfSyncConnection" }

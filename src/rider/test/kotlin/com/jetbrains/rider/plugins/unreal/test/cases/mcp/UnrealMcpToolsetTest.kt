@@ -10,7 +10,7 @@ import com.jetbrains.rider.plugins.unreal.mcp.UnrealMcpToolset
 import com.jetbrains.rider.plugins.unreal.mcp.UnrealPlayResult
 import com.jetbrains.rider.plugins.unreal.mcp.UnrealStatusResult
 import com.jetbrains.rider.test.annotations.Subsystem
-import com.jetbrains.rider.test.annotations.report.ChecklistItems
+import com.jetbrains.rider.test.annotations.report.ChecklistItem
 import com.jetbrains.rider.test.reporting.SubsystemConstants
 import com.jetbrains.rider.test.shared.constants.TeamCityTags
 import org.junit.jupiter.api.Tag
@@ -38,26 +38,26 @@ class UnrealMcpToolsetTest {
         tool(name).parameters.filter { it.kind == kotlin.reflect.KParameter.Kind.VALUE }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Toolset is enabled without the experimental flag"])
+    @ChecklistItem("UnrealLink", "MCP", "Toolset is enabled without the experimental flag")
     fun `toolset is not experimental`() {
         assertFalse(UnrealMcpToolset().isExperimental())
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Accepts filter and follow arguments"])
+    @ChecklistItem("UnrealLink", "MCP", "Read Unreal Editor logs (ue_get_logs)", "Accepts filter and follow arguments")
     fun `LogFilter defaults to count 200`() {
         assertEquals(200, LogFilter().count)
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Exactly the expected tools are exposed"])
+    @ChecklistItem("UnrealLink", "MCP", "Exactly the expected tools are exposed")
     fun `exposes exactly the expected MCP tools`() {
         val expected = setOf("ue_health", "ue_play", "ue_get_logs", "ue_execute_python", "ue_status", "ue_export_blueprint_nodes", "ue_import_blueprint_nodes")
         assertEquals(expected, toolFunctions.map { it.name }.toSet())
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Exactly the expected tools are exposed"])
+    @ChecklistItem("UnrealLink", "MCP", "Exactly the expected tools are exposed")
     fun `removed tools are no longer declared`() {
         val names = UnrealMcpToolset::class.declaredMemberFunctions.map { it.name }.toSet()
         val removed = listOf(
@@ -75,7 +75,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Every tool has a description and the ue_ prefix"])
+    @ChecklistItem("UnrealLink", "MCP", "Every tool has a description and the ue_ prefix")
     fun `every MCP tool is suspend and has an McpDescription`() {
         assertTrue(toolFunctions.isNotEmpty())
         for (fn in toolFunctions) {
@@ -85,7 +85,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Every tool has a description and the ue_ prefix"])
+    @ChecklistItem("UnrealLink", "MCP", "Every tool has a description and the ue_ prefix")
     fun `every MCP tool name has the ue_ prefix`() {
         for (fn in toolFunctions) {
             assertTrue(fn.name.startsWith("ue_"), "${fn.name} must start with ue_")
@@ -93,7 +93,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Check connection to Unreal Editor (ue_health)/Takes no arguments"])
+    @ChecklistItem("UnrealLink", "MCP", "Check connection to Unreal Editor (ue_health)", "Takes no arguments")
     fun `ue_health takes no arguments and returns a health result`() {
         assertEquals(0, valueParams("ue_health").size)
         assertEquals(
@@ -103,7 +103,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Control Play mode (ue_play)/Accepts an action and optional play settings"])
+    @ChecklistItem("UnrealLink", "MCP", "Control Play mode (ue_play)", "Accepts an action and optional play settings")
     fun `ue_play accepts action plus optional play params and returns UnrealPlayResult`() {
         val params = valueParams("ue_play").associateBy { it.name }
         assertEquals(
@@ -138,7 +138,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Accepts filter and follow arguments"])
+    @ChecklistItem("UnrealLink", "MCP", "Read Unreal Editor logs (ue_get_logs)", "Accepts filter and follow arguments")
     fun `ue_get_logs accepts the documented filter and follow params`() {
         val params = valueParams("ue_get_logs").associateBy { it.name }
         assertEquals(
@@ -160,7 +160,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Get Unreal Editor status (ue_status)/All arguments are optional"])
+    @ChecklistItem("UnrealLink", "MCP", "Get Unreal Editor status (ue_status)", "All arguments are optional")
     fun `ue_status returns combined health + play + log slice and is fully optional`() {
         val params = valueParams("ue_status").associateBy { it.name }
         assertEquals(setOf("count", "category", "minVerbosity", "pattern", "sinceTimestampMs"), params.keys)
@@ -175,7 +175,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Run Python scripts (ue_execute_python)/All arguments are optional, result is always a batch"])
+    @ChecklistItem("UnrealLink", "MCP", "Run Python scripts (ue_execute_python)", "All arguments are optional, result is always a batch")
     fun `ue_execute_python is fully optional and always returns a batch result`() {
         val params = valueParams("ue_execute_python").associateBy { it.name }
         assertEquals(setOf("script", "scripts", "startFrom", "isolated", "timeoutMs"), params.keys)
@@ -194,7 +194,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Export Blueprint nodes (ue_export_blueprint_nodes)"])
+    @ChecklistItem("UnrealLink", "MCP", "Export Blueprint nodes (ue_export_blueprint_nodes)")
     fun `ue_export_blueprint_nodes has the expected params and return type`() {
         val params = valueParams("ue_export_blueprint_nodes").associateBy { it.name }
         assertEquals(setOf("blueprintPath", "graphName", "nodeNames"), params.keys)
@@ -206,7 +206,7 @@ class UnrealMcpToolsetTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Import Blueprint nodes (ue_import_blueprint_nodes)"])
+    @ChecklistItem("UnrealLink", "MCP", "Import Blueprint nodes (ue_import_blueprint_nodes)")
     fun `ue_import_blueprint_nodes has the expected params and return type`() {
         val params = valueParams("ue_import_blueprint_nodes").associateBy { it.name }
         assertEquals(setOf("blueprintPath", "graphName", "clipboardText", "offsetX", "offsetY"), params.keys)
