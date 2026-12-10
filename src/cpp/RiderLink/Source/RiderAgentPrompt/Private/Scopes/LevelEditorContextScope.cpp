@@ -32,9 +32,6 @@ namespace
     using JetBrains::EditorPlugin::PromptContextItem;
     using JetBrains::EditorPlugin::PromptContextItemKind;
 
-    /** The prompt gets at most this many actors and this many components, so that a big selection does not flood it. */
-    constexpr int32 MaxSelectedObjects = 20;
-
     namespace LevelEditorAttributeNames
     {
         /** The short name of a native class, for example StaticMeshActor. */
@@ -119,104 +116,6 @@ namespace
 
     // Selection
 
-    /**
-     * The first MaxSelectedObjects selected objects of type T and how many more are selected.
-     * A selection can have thousands of objects, so only the first ones are visited.
-     */
-    template <typename T>
-    struct TSelectedObjects
-    {
-        bool IsFull() const { return Items.Num() == MaxSelectedObjects; }
-        void Add(const T* Object)
-        {
-            if (!IsFull())
-            {
-                Items.Add(Object);
-            }
-            else
-            {
-                ++NumOmitted;
-            }
-        }
-
-        void AddUnique(const T* Object)
-        {
-            if (!IsFull())
-            {
-                Items.AddUnique(Object);
-            }
-            else if (!Items.Contains(Object))
-            {
-                ++NumOmitted;
-            }
-        }
-
-        int32 NumOmitted = 0;
-        TArray<const T*, TInlineAllocator<MaxSelectedObjects>> Items;
-    };
-
-    struct FSelection
-    {
-        TSelectedObjects<AActor> Actors;
-        TSelectedObjects<UActorComponent> Components;
-    };
-
-    template <typename T>
-    void TakeFirst(TSelectedObjects<T>& Out, USelection* Selection)
-    {
-        if (!Selection)
-        {
-            return;
-        }
-        int32 NumVisited = 0;
-        for (FSelectionIterator It(*Selection); It && !Out.IsFull(); ++It, ++NumVisited)
-        {
-            if (const T* Object = Cast<T>(*It))
-            {
-                Out.Add(Object);
-            }
-        }
-        Out.NumOmitted = Selection->Num() - NumVisited;
-    }
-
-    /**
-     * The viewports and the scene outliners share the selection of the editor. Outliner folders are not in it.
-     * The editor selects components only when a single actor is selected, so these are components of that actor.
-     */
-    FSelection GetEditorSelection()
-    {
-        FSelection Selection;
-        TakeFirst(Selection.Actors, GEditor->GetSelectedActors());
-        TakeFirst(Selection.Components, GEditor->GetSelectedComponents());
-        return Selection;
-    }
-
-    /**
-     * A details view shows the selected actors or, when components are picked in its component tree, those components.
-     */
-    FSelection GetDetailsViewSelection(const IDetailsView& DetailsView)
-    {
-        FSelection Selection;
-        const TArray<TWeakObjectPtr<UObject>>& Objects = DetailsView.GetSelectedObjects();
-        for (int32 Index = 0; Index < Objects.Num(); ++Index)
-        {
-            const UObject* Object = Objects[Index].Get();
-            if (const AActor* Actor = Cast<AActor>(Object))
-            {
-                Selection.Actors.Add(Actor);
-            }
-            else if (const UActorComponent* Component = Cast<UActorComponent>(Object))
-            {
-                Selection.Components.Add(Component);
-                // not fast, but we don't expect more than 1 actor here usually. keeping uniqueness check as safety net
-                Selection.Actors.AddUnique(Component->GetOwner());
-            }
-        }
-        return Selection;
-    }
-
-    // Items
-
     template <typename T>
     struct TItemTraits;
 
@@ -237,30 +136,95 @@ namespace
     };
 
     template <typename T>
-    void AddObjects(FPromptContextBuilder& Context, const TSelectedObjects<T>& Objects)
+    rd::Wrapper<PromptContextItem> ContextItemFromObject(const T* Object)
     {
         const PromptContextItemKind Kind = TItemTraits<T>::Kind();
-        for (const T* Object : Objects.Items)
+        FAttributes Attributes;
+        if (const UClass* Class = Object->GetClass())
         {
-            FAttributes Attributes;
-            if (const UClass* Class = Object->GetClass())
+            if (Class->HasAnyClassFlags(CLASS_Native))
             {
-                if (Class->HasAnyClassFlags(CLASS_Native))
+                Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(LevelEditorAttributeNames::ClassName, Class->GetName()));
+            }
+            else
+            {
+                Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(LevelEditorAttributeNames::ClassPath, Class->GetPathName()));
+            }
+        }
+        return rd::wrapper::make_wrapper<PromptContextItem>(
+            Kind,
+            TItemTraits<T>::DisplayName(*Object),
+            rd::optional<FString>(Object->GetPathName()),
+            MoveTemp(Attributes));
+    }
+
+    template <typename T>
+    void TryAddItemFromObject(FPromptContextBuilder& Context, const T* Object)
+    {
+        const PromptContextItemKind Kind = TItemTraits<T>::Kind();
+        Context.TryAdd(Kind, [Object]{ return ContextItemFromObject(Object); });
+    }
+
+    template <typename T>
+    void TakeFirst(FPromptContextBuilder& Context, USelection* Selection)
+    {
+        if (!Selection)
+        {
+            return;
+        }
+        int32 NumVisited = 0;
+        const PromptContextItemKind Kind = TItemTraits<T>::Kind();
+        for (FSelectionIterator It(*Selection); It && !Context.IsFull(Kind); ++It, ++NumVisited)
+        {
+            if (const T* Object = Cast<T>(*It))
+            {
+                TryAddItemFromObject(Context, Object);
+            }
+        }
+        if (Context.IsFull(Kind))
+            Context.AddOmitted(Kind, Selection->Num() - NumVisited);
+    }
+
+    /**
+     * The viewports and the scene outliners share the selection of the editor. Outliner folders are not in it.
+     * The editor selects components only when a single actor is selected, so these are components of that actor.
+     */
+    void AddEditorSelection(FPromptContextBuilder& Context)
+    {
+        TakeFirst<AActor>(Context, GEditor->GetSelectedActors());
+        TakeFirst<UActorComponent>(Context, GEditor->GetSelectedComponents());
+    }
+
+    /**
+     * A details view shows the selected actors or, when components are picked in its component tree, those components.
+     */
+    void AddDetailsViewSelection(FPromptContextBuilder& Context, const IDetailsView& DetailsView)
+    {
+        TSet<const AActor*> SeenActors;
+        const TArray<TWeakObjectPtr<UObject>>& Objects = DetailsView.GetSelectedObjects();
+        for (int32 Index = 0; Index < Objects.Num(); ++Index)
+        {
+            const UObject* Object = Objects[Index].Get();
+            if (const AActor* Actor = Cast<AActor>(Object))
+            {
+                if (!SeenActors.Contains(Actor))
                 {
-                    Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(LevelEditorAttributeNames::ClassName, Class->GetName()));
-                }
-                else
-                {
-                    Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(LevelEditorAttributeNames::ClassPath, Class->GetPathName()));
+                    TryAddItemFromObject(Context, Actor);
+                    SeenActors.Add(Actor);
                 }
             }
-            Context.AddItem(PromptContextItem(
-                Kind,
-                TItemTraits<T>::DisplayName(*Object),
-                rd::optional<FString>(Object->GetPathName()),
-                MoveTemp(Attributes)));
+            else if (const UActorComponent* Component = Cast<UActorComponent>(Object))
+            {
+                // normally we don't expect more than 1 actor here. keeping uniqueness check as safety net
+                const AActor* Owner = Component->GetOwner();
+                if (Owner && !SeenActors.Contains(Owner))
+                {
+                    TryAddItemFromObject(Context, Owner);
+                    SeenActors.Add(Owner);
+                }
+                TryAddItemFromObject(Context, Component);
+            }
         }
-        Context.AddOmitted(Kind, Objects.NumOmitted);
     }
 
     void AddLevel(FPromptContextBuilder& Context, const UWorld& World)
@@ -269,7 +233,7 @@ namespace
         // A new level lives in a transient package, for example /Temp/Untitled, that has no file to point to.
         const bool bIsSaved = !PackageName.StartsWith(TEXT("/Temp/"));
 
-        Context.AddItem(PromptContextItem(
+        Context.TryAdd(PromptContextItem(
             PromptContextItemKind::Level,
             World.GetMapName(),
             bIsSaved ? rd::optional<FString>(PackageName) : rd::optional<FString>(),
@@ -403,24 +367,21 @@ void FLevelEditorContextScope::Collect(const FLevelEditorMatch& Match, FPromptCo
     }
     AddLevel(Context, *World);
 
-    FSelection Selection;
     switch (Match.Source)
     {
     case ELevelEditorSelectionSource::None:
         // Another part of the level editor has the focus: the level only.
         return;
     case ELevelEditorSelectionSource::Editor:
-        Selection = GetEditorSelection();
+        AddEditorSelection(Context);
         break;
     case ELevelEditorSelectionSource::DetailsView:
         if (const TSharedPtr<IDetailsView> DetailsView = Match.DetailsView.Pin())
         {
-            Selection = GetDetailsViewSelection(*DetailsView);
+            AddDetailsViewSelection(Context, *DetailsView);
         }
         break;
     }
-    AddObjects(Context, Selection.Actors);
-    AddObjects(Context, Selection.Components);
 }
 
 bool FLevelEditorContextScope::CanNavigateToKind(PromptContextItemKind Kind) const

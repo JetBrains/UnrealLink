@@ -36,9 +36,6 @@ namespace
     using JetBrains::EditorPlugin::PromptContextItem;
     using JetBrains::EditorPlugin::PromptContextItemKind;
 
-    /** The prompt gets at most this many selected entries of all kinds together, so that a big selection does not flood it. */
-    constexpr int32 MaxSelectedEntries = 20;
-
     namespace ContentBrowserAttributeNames
     {
         /** The short name of the class of an asset, for example Blueprint or StaticMesh. */
@@ -168,62 +165,36 @@ namespace
         return PromptContextItem(Kind, FPaths::GetPathLeaf(Path), rd::optional<FString>(Path), FAttributes());
     }
 
-    /** Adds the selected entries up to MaxSelectedEntries of all kinds together, and counts the rest of each kind as omitted. */
-    class FSelectedEntries
+    void AddFolders(FPromptContextBuilder& Context, const TArray<FString>& BrowserPaths)
     {
-    public:
-        explicit FSelectedEntries(FPromptContextBuilder& InContext) : Context(InContext) {}
-
-        void AddFolders(const TArray<FString>& BrowserPaths)
+        for (const FString& BrowserPath : BrowserPaths)
         {
-            for (const FString& BrowserPath : BrowserPaths)
+            FString Path;
+            if (TryGetContentFolderPath(BrowserPath, Path))
             {
-                FString Path;
-                if (TryGetContentFolderPath(BrowserPath, Path))
-                {
-                    Add(PromptContextItemKind::ContentFolder, [&Path] { return MakeFolderItem(PromptContextItemKind::ContentFolder, Path); });
-                }
-                else if (TryGetSourceFolderPath(BrowserPath, Path))
-                {
-                    Add(PromptContextItemKind::SourceFolder, [&Path] { return MakeFolderItem(PromptContextItemKind::SourceFolder, Path); });
-                }
+                Context.TryAdd(PromptContextItemKind::ContentFolder, [&Path] { return MakeFolderItem(PromptContextItemKind::ContentFolder, Path); });
+            }
+            else if (TryGetSourceFolderPath(BrowserPath, Path))
+            {
+                Context.TryAdd(PromptContextItemKind::SourceFolder, [&Path] { return MakeFolderItem(PromptContextItemKind::SourceFolder, Path); });
             }
         }
+    }
 
-        void AddAssets(const TArray<FAssetData>& Assets)
+    void AddAssets(FPromptContextBuilder& Context, const TArray<FAssetData>& Assets)
+    {
+        for (const FAssetData& Asset : Assets)
         {
-            for (const FAssetData& Asset : Assets)
+            if (const UClass* Class = AsNativeClass(Asset))
             {
-                if (const UClass* Class = AsNativeClass(Asset))
-                {
-                    Add(PromptContextItemKind::Class, [Class] { return MakeClassItem(*Class); });
-                }
-                else
-                {
-                    Add(PromptContextItemKind::Asset, [&Asset] { return MakeAssetItem(Asset); });
-                }
-            }
-        }
-
-    private:
-        /** MakeItem is called only for an entry that goes into the prompt. */
-        template <typename FMakeItem>
-        void Add(const PromptContextItemKind Kind, FMakeItem MakeItem)
-        {
-            if (Added < MaxSelectedEntries)
-            {
-                Context.AddItem(MakeItem());
-                ++Added;
+                Context.TryAdd(PromptContextItemKind::Class, [Class] { return MakeClassItem(*Class); });
             }
             else
             {
-                Context.AddOmitted(Kind, 1);
+                Context.TryAdd(PromptContextItemKind::Asset, [&Asset] { return MakeAssetItem(Asset); });
             }
         }
-
-        FPromptContextBuilder& Context;
-        int32 Added = 0;
-    };
+    }
 }
 
 bool FContentBrowserContextScope::SyncBrowserToAssets(const TArray<FString>& Paths)
@@ -255,9 +226,8 @@ void FContentBrowserContextScope::Collect(const FTrackedContentBrowserSelection&
         return;
     }
 
-    FSelectedEntries Entries(Context);
-    Entries.AddFolders(Folders);
-    Entries.AddAssets(Assets);
+    AddFolders(Context, Folders);
+    AddAssets(Context, Assets);
 }
 
 bool FContentBrowserContextScope::CanNavigateToKind(PromptContextItemKind Kind) const
