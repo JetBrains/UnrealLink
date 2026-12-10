@@ -2,20 +2,33 @@
 
 #include "CoreMinimal.h"
 #include "Misc/Optional.h"
+#include "types/wrapper.h"
+
+namespace JetBrains
+{
+    namespace EditorPlugin
+    {
+        class PromptContextItem;
+        enum class PromptContextItemKind;
+    }
+}
 
 struct FPromptFocusContext;
 class FPromptContextBuilder;
 
 /**
  * Gives the prompt context when the focus is in that part of the editor.
- * NOTE: Implement TPromptContextProvider, not this interface. Register the implementation in FPromptContextCollector::CreateDefault.
+ * NOTE: Implement TPromptContextScope, not this interface. Register the implementation in FPromptScopes::CreateDefault.
  */
-class IPromptContextProvider
+class IPromptContextScope
 {
 public:
-    virtual ~IPromptContextProvider() = default;
+    virtual ~IPromptContextScope() = default;
 
     virtual FString GetDebugName() const = 0;
+
+    /** Call on the game thread. */
+    virtual bool TryNavigate(JetBrains::EditorPlugin::PromptContextItemKind Kind, const TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>>& Items) const = 0;
 
     /**
      * Call on the game thread.
@@ -29,7 +42,7 @@ public:
  * @tparam TMatch what MatchFocus found in the focus and Collect needs, so that Collect does not look for it again.
  */
 template <typename TMatch>
-class TPromptContextProvider : public IPromptContextProvider
+class TPromptContextScope : public IPromptContextScope
 {
 public:
     virtual bool TryCollect(const FPromptFocusContext& Focus, FPromptContextBuilder& Context) const override final

@@ -2,14 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "Framework/Application/IInputProcessor.h"
-#include "Context/PromptContextCollector.h"
+#include "PromptScopes.h"
 
 /** Fires RdEditorModel::requestPrompt when the user presses Ctrl twice in quick succession in the editor. */
 class FPromptGestureProcessor final : public IInputProcessor
 {
 public:
     /** Call on the game thread. */
-    static TSharedPtr<FPromptGestureProcessor> Register();
+    static TSharedPtr<FPromptGestureProcessor> Register(TSharedRef<const FPromptScopes> ContextCollector);
 
     /** Call on the game thread. */
     static void Unregister(TSharedPtr<FPromptGestureProcessor>& Processor);
@@ -20,7 +20,12 @@ public:
     virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication& SlateApp, const FPointerEvent& InWheelEvent,
                                                 const FPointerEvent* InGestureEvent) override;
 
+    explicit FPromptGestureProcessor(TSharedRef<const FPromptScopes> InContextCollector)
+        : ContextCollector(MoveTemp(InContextCollector))
+    {
+    }
+
 private:
     double LastCtrlTapTime = 0.0;
-    FPromptContextCollector ContextCollector = FPromptContextCollector::CreateDefault();
+    TSharedRef<const FPromptScopes> ContextCollector;
 };

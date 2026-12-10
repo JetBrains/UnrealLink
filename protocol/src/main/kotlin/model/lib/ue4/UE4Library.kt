@@ -450,5 +450,10 @@ object UE4Library : Root() {
             "The number of items of each kind that the editor found but did not send. A kind has an entry only when the editor cut it."
         )
     }
+
+    val PromptContextItemNavigationRequest = structdef("PromptContextItemNavigationRequest") {
+        field("kind", PromptContextItemKind)
+        field("items", immutableList(PromptContextItem)).doc("The items of kind, to navigate to. Must be at least one.")
+    }
 }
 

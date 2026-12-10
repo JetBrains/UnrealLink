@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IPromptContextProvider.h"
+#include "IPromptContextScope.h"
 
 class IDetailsView;
 
@@ -15,7 +15,7 @@ enum class ELevelEditorSelectionSource : uint8
     DetailsView,
 };
 
-/** What FLevelEditorContextProvider found in the focus. */
+/** What FLevelEditorContextScope found in the focus. */
 struct FLevelEditorMatch
 {
     ELevelEditorSelectionSource Source = ELevelEditorSelectionSource::None;
@@ -24,14 +24,13 @@ struct FLevelEditorMatch
     TWeakPtr<IDetailsView> DetailsView;
 };
 
-/**
- * Gives the context from the level editor when the focus is anywhere in its tab.
- * Add selection only in the viewports, the scene outliners and the Details tabs.
- */
-class FLevelEditorContextProvider final : public TPromptContextProvider<FLevelEditorMatch>
+/** Manages the prompt context in the level editor when the focus is anywhere in its tab. */
+class FLevelEditorContextScope final : public TPromptContextScope<FLevelEditorMatch>
 {
 public:
     virtual FString GetDebugName() const override { return TEXT("LevelEditor"); }
+    virtual bool TryNavigate(JetBrains::EditorPlugin::PromptContextItemKind Kind,
+        const TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>>& Items) const override;
 protected:
     virtual TOptional<FLevelEditorMatch> MatchFocus(const FPromptFocusContext& Focus) const override;
     virtual void Collect(const FLevelEditorMatch& Match, FPromptContextBuilder& Context) const override;

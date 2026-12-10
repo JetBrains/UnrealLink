@@ -321,5 +321,6 @@ object RdRiderModel : Ext(SolutionModel.Solution) {
         call("spawnActor",            UnrealSpawnActorRequest,         UnrealSpawnActorResponse).async
 
         sink("requestPrompt", UE4Library.PromptContext)
+        signal("navigateToContextItems", UE4Library.PromptContextItemNavigationRequest)
     }
 }
