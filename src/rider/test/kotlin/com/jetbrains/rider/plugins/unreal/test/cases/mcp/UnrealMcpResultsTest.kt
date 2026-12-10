@@ -23,12 +23,7 @@ import kotlin.test.assertTrue
 @Tag(TeamCityTags.GameDev.Unreal.Link.General)
 class UnrealMcpResultsTest {
     @Test
-    @ChecklistItem(
-        "UnrealLink",
-        "MCP",
-        "Check connection to Unreal Editor (ue_health)",
-        "Reports project name and process ID when connected",
-    )
+    @ChecklistItem("UnrealLink", "MCP", "Check connection to Unreal Editor (ue_health)", "Reports project name and process ID when connected")
     fun `UnrealHealthResult serializes connected state`() {
         val json = Json.encodeToString(
             UnrealHealthResult(connected = true, projectName = "MyGame", processId = 1234)
@@ -39,12 +34,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItem(
-        "UnrealLink",
-        "MCP",
-        "Check connection to Unreal Editor (ue_health)",
-        "Omits project name and process ID when disconnected",
-    )
+    @ChecklistItem("UnrealLink", "MCP", "Check connection to Unreal Editor (ue_health)", "Omits project name and process ID when disconnected")
     fun `UnrealHealthResult omits projectName and processId when disconnected`() {
         val json = Json.encodeToString(UnrealHealthResult(connected = false))
         assertEquals("""{"connected":false}""", json)
