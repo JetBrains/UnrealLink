@@ -28,13 +28,18 @@ public:
     virtual FString GetDebugName() const = 0;
 
     /** Call on the game thread. */
-    virtual bool TryNavigate(JetBrains::EditorPlugin::PromptContextItemKind Kind, const TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>>& Items) const = 0;
+    bool TryNavigate(JetBrains::EditorPlugin::PromptContextItemKind Kind, const TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>>& Items) const;
 
     /**
      * Call on the game thread.
      * @return true if the focus is in this scope: then the context of the scope is added to Context. Otherwise Context is not changed.
      */
     virtual bool TryCollect(const FPromptFocusContext& Focus, FPromptContextBuilder& Context) const = 0;
+    
+protected:
+    virtual bool CanNavigateToKind(JetBrains::EditorPlugin::PromptContextItemKind Kind) const = 0;
+
+    virtual bool Navigate(JetBrains::EditorPlugin::PromptContextItemKind Kind, const TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>>& Items) const = 0;
 };
 
 /**

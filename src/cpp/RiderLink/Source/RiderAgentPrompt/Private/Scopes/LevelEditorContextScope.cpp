@@ -1,7 +1,9 @@
 #include "LevelEditorContextScope.h"
 
+#include "ContentBrowserContextScope.h"
 #include "EngineNames.h"
 #include "PromptContextBuilder.h"
+#include "PromptContextItemKindName.h"
 #include "PromptFocusContext.h"
 
 #include "Components/ActorComponent.h"
@@ -16,6 +18,7 @@
 #include "LevelEditor.h"
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
+#include "ScopedTransaction.h"
 #include "SLevelViewport.h"
 #include "UObject/Class.h"
 #include "UObject/Package.h"
@@ -272,11 +275,96 @@ namespace
             bIsSaved ? rd::optional<FString>(PackageName) : rd::optional<FString>(),
             {}));
     }
-}
 
-bool FLevelEditorContextScope::TryNavigate(PromptContextItemKind Kind, const TArray<rd::Wrapper<PromptContextItem>>& Items) const
-{
-    return false;
+    // Navigation
+
+    /**
+     * @return the object if it is loaded and in World. Loads nothing: an object of another level or an unloaded one is not found.
+     */
+    template <typename T>
+    T* FindInWorld(const FString& Path, const UWorld& World)
+    {
+        T* Object = FindObject<T>(nullptr, *Path);
+        return IsValid(Object) && Object->GetWorld() == &World ? Object : nullptr;
+    }
+
+    /** Brings the level editor tab to the front. */
+    void ShowLevelEditor()
+    {
+        const FLevelEditorModule* LevelEditorModule = FModuleManager::GetModulePtr<FLevelEditorModule>(EngineNames::LevelEditorModule);
+        const TSharedPtr<SDockTab> Tab = LevelEditorModule ? LevelEditorModule->GetLevelEditorTab() : nullptr;
+        if (Tab.IsValid())
+        {
+            FGlobalTabmanager::Get()->DrawAttention(Tab.ToSharedRef());
+        }
+    }
+
+    /**
+     * Sets the selection of the editor in one undoable step, moves the viewport cameras to the actors and shows the level editor.
+     */
+    void SelectInLevelEditor(const TArray<AActor*>& Actors, const TArray<UActorComponent*>& Components)
+    {
+        const FScopedTransaction Transaction(NSLOCTEXT("RiderAgentPrompt", "SelectFromRider", "Select from Rider"));
+
+        USelection* SelectedActors = GEditor->GetSelectedActors();
+        SelectedActors->Modify();
+        SelectedActors->BeginBatchSelectOperation();
+        GEditor->SelectNone(false, true, false);
+        GEditor->GetSelectedComponents()->DeselectAll();
+        for (AActor* Actor : Actors)
+        {
+            GEditor->SelectActor(Actor, true, false, true);
+        }
+        for (UActorComponent* Component : Components)
+        {
+            GEditor->SelectComponent(Component, true, false, true);
+        }
+        SelectedActors->EndBatchSelectOperation(false);
+        GEditor->NoteSelectionChange();
+
+        GEditor->MoveViewportCamerasToActor(Actors, true);
+        ShowLevelEditor();
+    }
+
+    bool SelectActors(const TArray<FString>& Paths, const UWorld& World)
+    {
+        TArray<AActor*> Actors;
+        for (const FString& Path : Paths)
+        {
+            if (AActor* Actor = FindInWorld<AActor>(Path, World))
+            {
+                Actors.AddUnique(Actor);
+            }
+        }
+        if (Actors.Num() == 0)
+        {
+            return false;
+        }
+        SelectInLevelEditor(Actors, {});
+        return true;
+    }
+
+    /** The editor selects components only when a single actor is selected. Components of several actors select those actors. */
+    bool SelectComponents(const TArray<FString>& Paths, const UWorld& World)
+    {
+        TArray<UActorComponent*> Components;
+        TSet<AActor*> Owners;
+        for (const FString& Path : Paths)
+        {
+            UActorComponent* Component = FindInWorld<UActorComponent>(Path, World);
+            if (AActor* Owner = Component ? Component->GetOwner() : nullptr)
+            {
+                Components.Add(Component);
+                Owners.Add(Owner);
+            }
+        }
+        if (Owners.Num() == 0)
+        {
+            return false;
+        }
+        SelectInLevelEditor(Owners.Array(), Owners.Num() == 1 ? Components : TArray<UActorComponent*>());
+        return true;
+    }
 }
 
 TOptional<FLevelEditorMatch> FLevelEditorContextScope::MatchFocus(const FPromptFocusContext& Focus) const
@@ -333,6 +421,51 @@ void FLevelEditorContextScope::Collect(const FLevelEditorMatch& Match, FPromptCo
     }
     AddObjects(Context, Selection.Actors);
     AddObjects(Context, Selection.Components);
+}
+
+bool FLevelEditorContextScope::CanNavigateToKind(PromptContextItemKind Kind) const
+{
+    return Kind == PromptContextItemKind::Level ||
+           Kind == PromptContextItemKind::Actor ||
+           Kind == PromptContextItemKind::Component;
+}
+
+bool FLevelEditorContextScope::Navigate(PromptContextItemKind Kind, const TArray<rd::Wrapper<PromptContextItem>>& Items) const
+{
+    TArray<FString> Paths;
+    for (const rd::Wrapper<PromptContextItem>& Item : Items)
+    {
+        const rd::optional<FString>& Path = Item->get_path();
+        if (Path.has_value() && !Path->IsEmpty())
+        {
+            Paths.Add(*Path);
+        }
+    }
+    if (Paths.Num() == 0)
+    {
+        return false;
+    }
+
+    if (Kind == PromptContextItemKind::Level)
+    {
+        return FContentBrowserContextScope::SyncBrowserToAssets(Paths);
+    }
+
+    // Actors and components are selected only in the level that is open now.
+    const UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+    if (!World)
+    {
+        return false;
+    }
+    switch (Kind)
+    {
+    case PromptContextItemKind::Actor:
+        return SelectActors(Paths, *World);
+    case PromptContextItemKind::Component:
+        return SelectComponents(Paths, *World);
+    default:
+        return false;
+    }
 }
 
 #undef RIDER_UE_5_1_OR_LATER
