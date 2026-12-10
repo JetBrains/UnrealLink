@@ -20,7 +20,7 @@ import com.jetbrains.rider.test.annotations.RiderTestTimeout
 import com.jetbrains.rider.test.annotations.Solution
 import com.jetbrains.rider.test.annotations.Subsystem
 import com.jetbrains.rider.test.annotations.TestEnvironment
-import com.jetbrains.rider.test.annotations.report.ChecklistItems
+import com.jetbrains.rider.test.annotations.report.ChecklistItem
 import com.jetbrains.rider.test.annotations.report.Feature
 import com.jetbrains.rider.test.asserts.shouldBe
 import com.jetbrains.rider.test.asserts.shouldBeTrue
@@ -68,7 +68,7 @@ class BlueprintCallstack : UnrealLinkClassLevelBase() {
   }
 
   @Test
-  @ChecklistItems(["UnrealLink/Debug/Blueprint Callstack"])
+  @ChecklistItem("UnrealLink", "Debug", "Blueprint Callstack")
   fun blueprintFramesInCallstack() {
     setUnrealConfigurationAndPlatform(project, UnrealConstants.UnrealConfigurations.DevelopmentEditor)
     installRiderLink(PluginInstallLocation.Game)

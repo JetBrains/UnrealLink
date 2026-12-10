@@ -11,7 +11,7 @@ import com.jetbrains.rider.test.annotations.Mute
 import com.jetbrains.rider.test.annotations.Solution
 import com.jetbrains.rider.test.annotations.Subsystem
 import com.jetbrains.rider.test.annotations.TestEnvironment
-import com.jetbrains.rider.test.annotations.report.ChecklistItems
+import com.jetbrains.rider.test.annotations.report.ChecklistItem
 import com.jetbrains.rider.test.annotations.report.Feature
 import com.jetbrains.rider.test.enums.PlatformType
 import com.jetbrains.rider.test.framework.waitBackendAndWorkspaceModel
@@ -40,7 +40,7 @@ class RefreshSolution : UnrealTestLevelProject() {
   @Solution(RiderTestSolution.Unreal.EmptyUProject)
   @UnrealCombinations
   @Mute("RIDER-133309", specificParameters = ["Sln4_27"])
-  @ChecklistItems(["Project Model/Refresh Solution"])
+  @ChecklistItem("Project Model", "Refresh Solution")
   fun refreshSolution(e: UnrealEnvironment) = doRefreshSolution()
 
   /** The same check on the `.sln` file, which the engine writes next to the `.slnx` file. */
@@ -49,7 +49,7 @@ class RefreshSolution : UnrealTestLevelProject() {
   @OpenSlnFile
   @Solution(RiderTestSolution.Unreal.EmptyUProject)
   @UnrealCombinations
-  @ChecklistItems(["Project Model/Refresh Solution"])
+  @ChecklistItem("Project Model", "Refresh Solution")
   fun refreshSolutionFromSln(e: UnrealEnvironment) = doRefreshSolution()
 
   private fun doRefreshSolution() {

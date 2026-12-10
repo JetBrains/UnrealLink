@@ -8,7 +8,7 @@ import com.jetbrains.rider.plugins.unreal.mcp.UnrealPlayResult
 import com.jetbrains.rider.plugins.unreal.mcp.UnrealScriptResult
 import com.jetbrains.rider.plugins.unreal.mcp.UnrealStatusResult
 import com.jetbrains.rider.test.annotations.Subsystem
-import com.jetbrains.rider.test.annotations.report.ChecklistItems
+import com.jetbrains.rider.test.annotations.report.ChecklistItem
 import com.jetbrains.rider.test.reporting.SubsystemConstants
 import com.jetbrains.rider.test.shared.constants.TeamCityTags
 import kotlinx.serialization.encodeToString
@@ -23,7 +23,12 @@ import kotlin.test.assertTrue
 @Tag(TeamCityTags.GameDev.Unreal.Link.General)
 class UnrealMcpResultsTest {
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Check connection to Unreal Editor (ue_health)/Reports project name and process ID when connected"])
+    @ChecklistItem(
+        "UnrealLink",
+        "MCP",
+        "Check connection to Unreal Editor (ue_health)",
+        "Reports project name and process ID when connected",
+    )
     fun `UnrealHealthResult serializes connected state`() {
         val json = Json.encodeToString(
             UnrealHealthResult(connected = true, projectName = "MyGame", processId = 1234)
@@ -34,14 +39,19 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Check connection to Unreal Editor (ue_health)/Omits project name and process ID when disconnected"])
+    @ChecklistItem(
+        "UnrealLink",
+        "MCP",
+        "Check connection to Unreal Editor (ue_health)",
+        "Omits project name and process ID when disconnected",
+    )
     fun `UnrealHealthResult omits projectName and processId when disconnected`() {
         val json = Json.encodeToString(UnrealHealthResult(connected = false))
         assertEquals("""{"connected":false}""", json)
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Returns log entries and their total count"])
+    @ChecklistItem("UnrealLink", "MCP", "Read Unreal Editor logs (ue_get_logs)", "Returns log entries and their total count")
     fun `UnrealLogResult serializes entries`() {
         val json = Json.encodeToString(
             UnrealLogResult(
@@ -55,7 +65,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Read Unreal Editor logs (ue_get_logs)/Returns log entries and their total count"])
+    @ChecklistItem("UnrealLink", "MCP", "Read Unreal Editor logs (ue_get_logs)", "Returns log entries and their total count")
     fun `UnrealLogResult total defaults to entries size`() {
         val empty = UnrealLogResult(entries = emptyList())
         assertEquals(0, empty.total)
@@ -68,7 +78,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Control Play mode (ue_play)/Returns the current and the requested play state"])
+    @ChecklistItem("UnrealLink", "MCP", "Control Play mode (ue_play)", "Returns the current and the requested play state")
     fun `UnrealPlayResult serializes state-only when requested is null`() {
         val json = Json.encodeToString(UnrealPlayResult(state = "Idle"))
         assertEquals("""{"state":"Idle"}""", json)
@@ -76,7 +86,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Control Play mode (ue_play)/Returns the current and the requested play state"])
+    @ChecklistItem("UnrealLink", "MCP", "Control Play mode (ue_play)", "Returns the current and the requested play state")
     fun `UnrealPlayResult includes requested when set`() {
         val json = Json.encodeToString(UnrealPlayResult(state = "Play", requested = "play"))
         assertTrue(json.contains("\"state\":\"Play\""))
@@ -84,7 +94,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Run Python scripts (ue_execute_python)/Reports script errors"])
+    @ChecklistItem("UnrealLink", "MCP", "Run Python scripts (ue_execute_python)", "Reports script errors")
     fun `UnrealScriptResult omits error when null`() {
         val json = Json.encodeToString(
             UnrealScriptResult(success = true, output = "ok", result = "42", error = null)
@@ -96,7 +106,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Run Python scripts (ue_execute_python)/Reports script errors"])
+    @ChecklistItem("UnrealLink", "MCP", "Run Python scripts (ue_execute_python)", "Reports script errors")
     fun `UnrealScriptResult includes error when set`() {
         val json = Json.encodeToString(
             UnrealScriptResult(success = false, output = "", result = "", error = "boom")
@@ -106,7 +116,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Run Python scripts (ue_execute_python)/Reports the result of each script in the batch"])
+    @ChecklistItem("UnrealLink", "MCP", "Run Python scripts (ue_execute_python)", "Reports the result of each script in the batch")
     fun `UnrealBatchScriptResult shape supports single-script wrap`() {
         val batch = UnrealBatchScriptResult(
             results = listOf(UnrealScriptResult(success = true, output = "ok", result = "", error = null)),
@@ -120,7 +130,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Get Unreal Editor status (ue_status)/Omits project, process and play state when disconnected"])
+    @ChecklistItem("UnrealLink", "MCP", "Get Unreal Editor status (ue_status)", "Omits project, process and play state when disconnected")
     fun `UnrealStatusResult disconnected omits projectName, processId, playState`() {
         val json = Json.encodeToString(UnrealStatusResult(connected = false))
         // recentLogs = emptyList() is the declared default, so kotlinx-serialization omits it too.
@@ -128,7 +138,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Get Unreal Editor status (ue_status)/Reports play state and recent logs when connected"])
+    @ChecklistItem("UnrealLink", "MCP", "Get Unreal Editor status (ue_status)", "Reports play state and recent logs when connected")
     fun `UnrealStatusResult connected includes playState and recentLogs`() {
         val status = UnrealStatusResult(
             connected = true,
@@ -148,7 +158,7 @@ class UnrealMcpResultsTest {
     }
 
     @Test
-    @ChecklistItems(["UnrealLink/MCP/Run Python scripts (ue_execute_python)/Reports the result of each script in the batch"])
+    @ChecklistItem("UnrealLink", "MCP", "Run Python scripts (ue_execute_python)", "Reports the result of each script in the batch")
     fun `UnrealBatchScriptResult reports negative lastSuccessfulIndex when first script fails`() {
         val batch = UnrealBatchScriptResult(
             results = listOf(UnrealScriptResult(success = false, output = "", result = "", error = "x")),
