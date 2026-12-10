@@ -1,5 +1,6 @@
 #include "ContentBrowserContextScope.h"
 
+#include "AssetLookup.h"
 #include "PromptContextBuilder.h"
 #include "PromptContextItemKindName.h"
 
@@ -25,8 +26,6 @@
 #include "IContentBrowserDataModule.h"
 #include "ContentBrowserTracker.h"
 #include "PromptFocusContext.h"
-#include "RiderAgentPrompt.h"
-#include "RiderLogMacros.h"
 #include "Widgets/SWidget.h"
 
 #define RIDER_UE_5_1_OR_LATER (ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 1))
@@ -225,77 +224,13 @@ namespace
         FPromptContextBuilder& Context;
         int32 Added = 0;
     };
-
-    FAssetData FindAsset(const FString& Path)
-    {
-        const IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-        if (Path.Contains(TEXT(".")))
-        {
-#if RIDER_UE_5_1_OR_LATER
-            return Registry.GetAssetByObjectPath(FSoftObjectPath(Path));
-#else
-            return Registry.GetAssetByObjectPath(FName(*Path));
-#endif
-        }
-
-        TArray<FAssetData> Assets;
-        Registry.GetAssetsByPackageName(FName(*Path), Assets);
-        for (const FAssetData& Asset : Assets)
-        {
-            if (Asset.IsUAsset())
-                return Asset;
-        }
-        return FAssetData();
-    }
 }
 
-bool FContentBrowserContextScope::TryNavigate(PromptContextItemKind Kind, const TArray<rd::Wrapper<PromptContextItem>>& Items) const
+bool FContentBrowserContextScope::SyncBrowserToAssets(const TArray<FString>& Paths)
 {
-    if (Kind != PromptContextItemKind::ContentFolder && Kind != PromptContextItemKind::Asset)
-        return false;
-
-    TArray<FString> Paths;
-    for (const rd::Wrapper<PromptContextItem>& Item : Items)
-    {
-        if (Item->get_kind() != Kind)
-        {
-            RIDERLINK_LOG(FLogRiderAgentPromptModule, Warning, "Expected kind %ls, got item of kind %ls",
-                *GetPromptContextItemKindName(Kind), *GetPromptContextItemKindName(Item->get_kind()));
-            continue;
-        }
-        const rd::optional<FString>& Path = Item->get_path();
-        if (Path.has_value() && !Path->IsEmpty())
-        {
-            Paths.Add(*Path);
-        }
-    }
-    if (Paths.Num() == 0)
-        return false;
-
     IContentBrowserSingleton& ContentBrowser =
         FModuleManager::LoadModuleChecked<FContentBrowserModule>(EngineNames::ContentBrowserModule).Get();
-
-    if (Kind == PromptContextItemKind::ContentFolder)
-    {
-        ContentBrowser.SyncBrowserToFolders(Paths);
-        return true;
-    }
-
-    TArray<FAssetData> Assets;
-    for (const FString& Path : Paths)
-    {
-        const FAssetData Asset = FindAsset(Path);
-        if (Asset.IsValid())
-        {
-            Assets.Add(Asset);
-        }
-    }
-    if (Assets.Num() == 0)
-    {
-        return false;
-    }
-    ContentBrowser.SyncBrowserToAssets(Assets);
-    return true;
+    return SyncBrowserToAssets(ContentBrowser, Paths);
 }
 
 TOptional<FTrackedContentBrowserSelection> FContentBrowserContextScope::MatchFocus(const FPromptFocusContext& Focus) const
@@ -323,6 +258,56 @@ void FContentBrowserContextScope::Collect(const FTrackedContentBrowserSelection&
     FSelectedEntries Entries(Context);
     Entries.AddFolders(Folders);
     Entries.AddAssets(Assets);
+}
+
+bool FContentBrowserContextScope::CanNavigateToKind(PromptContextItemKind Kind) const
+{
+    return Kind == PromptContextItemKind::ContentFolder || Kind == PromptContextItemKind::Asset;
+}
+
+bool FContentBrowserContextScope::Navigate(PromptContextItemKind Kind, const TArray<rd::Wrapper<PromptContextItem>>& Items) const
+{
+    TArray<FString> Paths;
+    for (const rd::Wrapper<PromptContextItem>& Item : Items)
+    {
+        const rd::optional<FString>& Path = Item->get_path();
+        if (Path.has_value() && !Path->IsEmpty())
+        {
+            Paths.Add(*Path);
+        }
+    }
+    if (Paths.Num() == 0)
+        return false;
+
+    IContentBrowserSingleton& ContentBrowser =
+        FModuleManager::LoadModuleChecked<FContentBrowserModule>(EngineNames::ContentBrowserModule).Get();
+
+    if (Kind == PromptContextItemKind::ContentFolder)
+    {
+        ContentBrowser.SyncBrowserToFolders(Paths);
+        return true;
+    }
+    return SyncBrowserToAssets(ContentBrowser, Paths);
+}
+
+bool FContentBrowserContextScope::SyncBrowserToAssets(IContentBrowserSingleton& ContentBrowser,
+    const TArray<FString>& Paths)
+{
+    TArray<FAssetData> Assets;
+    for (const FString& Path : Paths)
+    {
+        const FAssetData Asset = AssetLookup::FindAsset(Path);
+        if (Asset.IsValid())
+        {
+            Assets.Add(Asset);
+        }
+    }
+    if (Assets.Num() == 0)
+    {
+        return false;
+    }
+    ContentBrowser.SyncBrowserToAssets(Assets);
+    return true;
 }
 
 #undef RIDER_UE_5_1_OR_LATER

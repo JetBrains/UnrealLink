@@ -29,9 +29,11 @@ class FLevelEditorContextScope final : public TPromptContextScope<FLevelEditorMa
 {
 public:
     virtual FString GetDebugName() const override { return TEXT("LevelEditor"); }
-    virtual bool TryNavigate(JetBrains::EditorPlugin::PromptContextItemKind Kind,
-        const TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>>& Items) const override;
 protected:
     virtual TOptional<FLevelEditorMatch> MatchFocus(const FPromptFocusContext& Focus) const override;
     virtual void Collect(const FLevelEditorMatch& Match, FPromptContextBuilder& Context) const override;
+
+    virtual bool CanNavigateToKind(JetBrains::EditorPlugin::PromptContextItemKind Kind) const override;
+    virtual bool Navigate(JetBrains::EditorPlugin::PromptContextItemKind Kind,
+        const TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>>& Items) const override;
 };
