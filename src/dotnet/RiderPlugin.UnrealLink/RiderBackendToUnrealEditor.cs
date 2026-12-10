@@ -384,6 +384,9 @@ namespace RiderPlugin.UnrealLink
                 riderModel.RequestFrameSkipFromRider.Advise(lf, unrealModel.RequestFrameSkipFromRider);
                 riderModel.PlayModeFromRider.Advise(lf, unrealModel.PlayModeFromRider);
                 riderModel.PlaySettingsFromRider.Advise(lf, unrealModel.PlaySettingsFromRider);
+
+                riderModel.NavigateToContextItems.Advise(lf, request =>
+                    unrealModel.NavigateToContextItems.Fire(request));
             });
 
             unrealModel.IsHotReloadAvailable.Advise(lf, myUnrealHost.myModel.IsHotReloadAvailable.Set);

@@ -1,8 +1,8 @@
-#include "LevelEditorContextProvider.h"
+#include "LevelEditorContextScope.h"
 
-#include "Context/EngineNames.h"
-#include "Context/PromptContextBuilder.h"
-#include "Context/PromptFocusContext.h"
+#include "EngineNames.h"
+#include "PromptContextBuilder.h"
+#include "PromptFocusContext.h"
 
 #include "Components/ActorComponent.h"
 #include "Editor.h"
@@ -32,7 +32,7 @@ namespace
     /** The prompt gets at most this many actors and this many components, so that a big selection does not flood it. */
     constexpr int32 MaxSelectedObjects = 20;
 
-    namespace AttributeNames
+    namespace LevelEditorAttributeNames
     {
         /** The short name of a native class, for example StaticMeshActor. */
         const TCHAR* const ClassName = TEXT("className");
@@ -244,11 +244,11 @@ namespace
             {
                 if (Class->HasAnyClassFlags(CLASS_Native))
                 {
-                    Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(AttributeNames::ClassName, Class->GetName()));
+                    Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(LevelEditorAttributeNames::ClassName, Class->GetName()));
                 }
                 else
                 {
-                    Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(AttributeNames::ClassPath, Class->GetPathName()));
+                    Attributes.Add(rd::wrapper::make_wrapper<PromptContextAttribute>(LevelEditorAttributeNames::ClassPath, Class->GetPathName()));
                 }
             }
             Context.AddItem(PromptContextItem(
@@ -274,7 +274,12 @@ namespace
     }
 }
 
-TOptional<FLevelEditorMatch> FLevelEditorContextProvider::MatchFocus(const FPromptFocusContext& Focus) const
+bool FLevelEditorContextScope::TryNavigate(PromptContextItemKind Kind, const TArray<rd::Wrapper<PromptContextItem>>& Items) const
+{
+    return false;
+}
+
+TOptional<FLevelEditorMatch> FLevelEditorContextScope::MatchFocus(const FPromptFocusContext& Focus) const
 {
     // Do not load the module: if it is not loaded, the level editor is not open.
     FLevelEditorModule* LevelEditorModule = FModuleManager::GetModulePtr<FLevelEditorModule>(EngineNames::LevelEditorModule);
@@ -301,7 +306,7 @@ TOptional<FLevelEditorMatch> FLevelEditorContextProvider::MatchFocus(const FProm
     return Match;
 }
 
-void FLevelEditorContextProvider::Collect(const FLevelEditorMatch& Match, FPromptContextBuilder& Context) const
+void FLevelEditorContextScope::Collect(const FLevelEditorMatch& Match, FPromptContextBuilder& Context) const
 {
     const UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
     if (!World)

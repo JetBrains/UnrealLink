@@ -81,5 +81,6 @@ object RdEditorModel : Ext(RdEditorRoot) {
         call("spawnActor", UE4Library.SpawnActorRequest, UE4Library.SpawnActorResponse).async
 
         sink("requestPrompt", UE4Library.PromptContext)
+        signal("navigateToContextItems", UE4Library.PromptContextItemNavigationRequest)
     }
 }

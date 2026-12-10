@@ -92,14 +92,14 @@ namespace
     }
 }
 
-TSharedPtr<FPromptGestureProcessor> FPromptGestureProcessor::Register()
+TSharedPtr<FPromptGestureProcessor> FPromptGestureProcessor::Register(TSharedRef<const FPromptScopes> ContextCollector)
 {
     if (!FSlateApplication::IsInitialized())
     {
         RIDERLINK_LOG(FLogRiderAgentPromptModule, Warning, "Slate is not initialized. The Ctrl+Ctrl prompt gesture is not available.");
         return nullptr;
     }
-    TSharedPtr<FPromptGestureProcessor> Processor = MakeShared<FPromptGestureProcessor>();
+    TSharedPtr<FPromptGestureProcessor> Processor = MakeShared<FPromptGestureProcessor>(MoveTemp(ContextCollector));
     FSlateApplication::Get().RegisterInputPreProcessor(Processor);
     return Processor;
 }
@@ -131,7 +131,7 @@ bool FPromptGestureProcessor::HandleKeyDownEvent(FSlateApplication& SlateApp, co
     {
         LastCtrlTapTime = 0.0;
         // Take the context now: the focus is still where the user pressed Ctrl+Ctrl.
-        RequestPrompt(ContextCollector.Capture());
+        RequestPrompt(ContextCollector->Capture());
     }
     else
     {

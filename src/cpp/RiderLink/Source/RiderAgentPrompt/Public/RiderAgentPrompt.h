@@ -4,6 +4,7 @@
 #include "Modules/ModuleManager.h"
 
 class FPromptGestureProcessor;
+class FPromptNavigationHandler;
 
 DECLARE_LOG_CATEGORY_EXTERN(FLogRiderAgentPromptModule, Log, All);
 
@@ -15,4 +16,5 @@ public:
 
 private:
     TSharedPtr<FPromptGestureProcessor> PromptGestureProcessor;
+    TUniquePtr<FPromptNavigationHandler> PromptNavigationHandler;
 };

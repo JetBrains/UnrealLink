@@ -6,7 +6,7 @@
 #include "Modules/ModuleManager.h"
 #include "Widgets/SWidget.h"
 
-bool FContentBrowserSelection::Read(TArray<FAssetData>& OutAssets, TArray<FString>& OutFolders) const
+bool FTrackedContentBrowserSelection::Read(TArray<FAssetData>& OutAssets, TArray<FString>& OutFolders) const
 {
     // HACK: in UE 5.6+ SContentBrowser::OnLegacyContentSourceDisabled resets the command list before it
     // destroys the widgets GetSelectionState reads, so an expired list means calling GetSelection would crash.
@@ -17,12 +17,12 @@ bool FContentBrowserSelection::Read(TArray<FAssetData>& OutAssets, TArray<FStrin
     return GetSelection.ExecuteIfBound(OutAssets, OutFolders);
 }
 
-FContentBrowserSelection::FContentBrowserSelection(TWeakPtr<FUICommandList> InCommands, FOnContentBrowserGetSelection InGetSelection)
+FTrackedContentBrowserSelection::FTrackedContentBrowserSelection(TWeakPtr<FUICommandList> InCommands, FOnContentBrowserGetSelection InGetSelection)
     : Commands(MoveTemp(InCommands))
     , GetSelection(MoveTemp(InGetSelection))
 {
 }
-TArray<FContentBrowserSelection> FContentBrowserTracker::ContentBrowserBindings;
+TArray<FTrackedContentBrowserSelection> FContentBrowserTracker::ContentBrowserBindings;
 FDelegateHandle FContentBrowserTracker::ExtenderHandle;
 
 void FContentBrowserTracker::Register()
@@ -52,7 +52,7 @@ void FContentBrowserTracker::Unregister()
     ExtenderHandle.Reset();
 }
 
-bool FContentBrowserTracker::FindBrowser(const SWidget& Widget, FContentBrowserSelection& OutSelection)
+bool FContentBrowserTracker::FindBrowser(const SWidget& Widget, FTrackedContentBrowserSelection& OutSelection)
 {
     // A browser can have several bindings in UE 5.6+, one for each time it showed Project. Only the newest one can be alive.
     // IsBoundToObject only compares the object, it does not call the getter, so it is safe on an expired binding.
@@ -70,6 +70,6 @@ bool FContentBrowserTracker::FindBrowser(const SWidget& Widget, FContentBrowserS
 void FContentBrowserTracker::OnBindCommands(const TSharedRef<FUICommandList> CommandList, const FOnContentBrowserGetSelection GetSelection)
 {
     // Keep the expired bindings of live browsers: the newest one of a browser that is not on Project still finds it.
-    ContentBrowserBindings.RemoveAll([](const FContentBrowserSelection& Binding) { return !Binding.GetSelection.IsBound(); });
-    ContentBrowserBindings.Add(FContentBrowserSelection(CommandList, GetSelection));
+    ContentBrowserBindings.RemoveAll([](const FTrackedContentBrowserSelection& Binding) { return !Binding.GetSelection.IsBound(); });
+    ContentBrowserBindings.Add(FTrackedContentBrowserSelection(CommandList, GetSelection));
 }

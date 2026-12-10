@@ -23,6 +23,7 @@ public class RiderAgentPrompt : ModuleRules
         PrivateDependencyModuleNames.AddRange(
             new string[]
             {
+                "AssetRegistry",
                 "ContentBrowser",
                 "ContentBrowserData",
                 "CoreUObject",
@@ -30,6 +31,7 @@ public class RiderAgentPrompt : ModuleRules
                 "InputCore",
                 "LevelEditor",
                 "PropertyEditor",
+                "RD",
                 "SceneOutliner",
                 "Slate",
                 "SlateCore",

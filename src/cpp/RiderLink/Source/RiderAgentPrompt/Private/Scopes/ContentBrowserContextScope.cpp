@@ -1,8 +1,16 @@
-#include "ContentBrowserContextProvider.h"
+#include "ContentBrowserContextScope.h"
 
-#include "Context/PromptContextBuilder.h"
+#include "PromptContextBuilder.h"
+#include "PromptContextItemKindName.h"
 
+#if ENGINE_MAJOR_VERSION < 5
+#include "AssetData.h"
+#include "AssetRegistryModule.h"
+#else
 #include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#endif
+#include "Modules/ModuleManager.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Runtime/Launch/Resources/Version.h"
@@ -10,10 +18,15 @@
 #include "UObject/Class.h"
 
 #include "ContentBrowserDataSubsystem.h"
+#include "ContentBrowserModule.h"
+#include "EngineNames.h"
+#include "IContentBrowserSingleton.h"
 #include "ContentBrowserItem.h"
 #include "IContentBrowserDataModule.h"
-#include "Context/ContentBrowserTracker.h"
-#include "Context/PromptFocusContext.h"
+#include "ContentBrowserTracker.h"
+#include "PromptFocusContext.h"
+#include "RiderAgentPrompt.h"
+#include "RiderLogMacros.h"
 #include "Widgets/SWidget.h"
 
 #define RIDER_UE_5_1_OR_LATER (ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 1))
@@ -27,7 +40,7 @@ namespace
     /** The prompt gets at most this many selected entries of all kinds together, so that a big selection does not flood it. */
     constexpr int32 MaxSelectedEntries = 20;
 
-    namespace AttributeNames
+    namespace ContentBrowserAttributeNames
     {
         /** The short name of the class of an asset, for example Blueprint or StaticMesh. */
         const TCHAR* const ClassName = TEXT("className");
@@ -87,7 +100,7 @@ namespace
         FString SourcePath;
         if (FSourceCodeNavigation::FindClassSourcePath(&Class, SourcePath))
         {
-            AddAttribute(Attributes, AttributeNames::SourcePath, FPaths::ConvertRelativePathToFull(SourcePath));
+            AddAttribute(Attributes, ContentBrowserAttributeNames::SourcePath, FPaths::ConvertRelativePathToFull(SourcePath));
         }
         return rd::wrapper::make_wrapper<PromptContextItem>(
             PromptContextItemKind::Class,
@@ -99,7 +112,7 @@ namespace
     rd::Wrapper<PromptContextItem> MakeAssetItem(const FAssetData& Asset)
     {
         FAttributes Attributes;
-        AddAttribute(Attributes, AttributeNames::ClassName, GetClassName(Asset));
+        AddAttribute(Attributes, ContentBrowserAttributeNames::ClassName, GetClassName(Asset));
         return PromptContextItem(
             PromptContextItemKind::Asset,
             Asset.AssetName.ToString(),
@@ -212,11 +225,82 @@ namespace
         FPromptContextBuilder& Context;
         int32 Added = 0;
     };
+
+    FAssetData FindAsset(const FString& Path)
+    {
+        const IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+        if (Path.Contains(TEXT(".")))
+        {
+#if RIDER_UE_5_1_OR_LATER
+            return Registry.GetAssetByObjectPath(FSoftObjectPath(Path));
+#else
+            return Registry.GetAssetByObjectPath(FName(*Path));
+#endif
+        }
+
+        TArray<FAssetData> Assets;
+        Registry.GetAssetsByPackageName(FName(*Path), Assets);
+        for (const FAssetData& Asset : Assets)
+        {
+            if (Asset.IsUAsset())
+                return Asset;
+        }
+        return FAssetData();
+    }
 }
 
-TOptional<FContentBrowserSelection> FContentBrowserContextProvider::MatchFocus(const FPromptFocusContext& Focus) const
+bool FContentBrowserContextScope::TryNavigate(PromptContextItemKind Kind, const TArray<rd::Wrapper<PromptContextItem>>& Items) const
 {
-    FContentBrowserSelection Selection;
+    if (Kind != PromptContextItemKind::ContentFolder && Kind != PromptContextItemKind::Asset)
+        return false;
+
+    TArray<FString> Paths;
+    for (const rd::Wrapper<PromptContextItem>& Item : Items)
+    {
+        if (Item->get_kind() != Kind)
+        {
+            RIDERLINK_LOG(FLogRiderAgentPromptModule, Warning, "Expected kind %ls, got item of kind %ls",
+                *GetPromptContextItemKindName(Kind), *GetPromptContextItemKindName(Item->get_kind()));
+            continue;
+        }
+        const rd::optional<FString>& Path = Item->get_path();
+        if (Path.has_value() && !Path->IsEmpty())
+        {
+            Paths.Add(*Path);
+        }
+    }
+    if (Paths.Num() == 0)
+        return false;
+
+    IContentBrowserSingleton& ContentBrowser =
+        FModuleManager::LoadModuleChecked<FContentBrowserModule>(EngineNames::ContentBrowserModule).Get();
+
+    if (Kind == PromptContextItemKind::ContentFolder)
+    {
+        ContentBrowser.SyncBrowserToFolders(Paths);
+        return true;
+    }
+
+    TArray<FAssetData> Assets;
+    for (const FString& Path : Paths)
+    {
+        const FAssetData Asset = FindAsset(Path);
+        if (Asset.IsValid())
+        {
+            Assets.Add(Asset);
+        }
+    }
+    if (Assets.Num() == 0)
+    {
+        return false;
+    }
+    ContentBrowser.SyncBrowserToAssets(Assets);
+    return true;
+}
+
+TOptional<FTrackedContentBrowserSelection> FContentBrowserContextScope::MatchFocus(const FPromptFocusContext& Focus) const
+{
+    FTrackedContentBrowserSelection Selection;
     for (TSharedPtr<SWidget> Widget = Focus.FocusedWidget; Widget.IsValid(); Widget = Widget->GetParentWidget())
     {
         if (FContentBrowserTracker::FindBrowser(*Widget, Selection))
@@ -227,7 +311,7 @@ TOptional<FContentBrowserSelection> FContentBrowserContextProvider::MatchFocus(c
     return {};
 }
 
-void FContentBrowserContextProvider::Collect(const FContentBrowserSelection& Selection, FPromptContextBuilder& Context) const
+void FContentBrowserContextScope::Collect(const FTrackedContentBrowserSelection& Selection, FPromptContextBuilder& Context) const
 {
     TArray<FAssetData> Assets;
     TArray<FString> Folders;
