@@ -14,24 +14,24 @@
 
 FAssetData AssetLookup::FindAsset(const FString& Path)
 {
-	const IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-	if (Path.Contains(TEXT(".")))
-	{
+    const IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+    if (Path.Contains(TEXT(".")))
+    {
 #if RIDER_UE_5_1_OR_LATER
-		return Registry.GetAssetByObjectPath(FSoftObjectPath(Path));
+        return Registry.GetAssetByObjectPath(FSoftObjectPath(Path));
 #else
-		return Registry.GetAssetByObjectPath(FName(*Path));
+        return Registry.GetAssetByObjectPath(FName(*Path));
 #endif
-	}
+    }
 
-	TArray<FAssetData> Assets;
-	Registry.GetAssetsByPackageName(FName(*Path), Assets);
-	for (const FAssetData& Asset : Assets)
-	{
-		if (Asset.IsUAsset())
-			return Asset;
-	}
-	return FAssetData();
+    TArray<FAssetData> Assets;
+    Registry.GetAssetsByPackageName(FName(*Path), Assets);
+    for (const FAssetData& Asset : Assets)
+    {
+        if (Asset.IsUAsset())
+            return Asset;
+    }
+    return FAssetData();
 }
 
 #undef RIDER_UE_5_1_OR_LATER
