@@ -7,20 +7,20 @@
 
 bool IPromptContextScope::TryNavigate(JetBrains::EditorPlugin::PromptContextItemKind Kind, const TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>>& Items) const
 {
-	if (!CanNavigateToKind(Kind))
-	{
-		return false;
-	}
-	TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>> Filtered;
-	for (const rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>& Item : Items)
-	{
-		if (Item->get_kind() != Kind)
-		{
-			RIDERLINK_LOG(FLogRiderAgentPromptModule, Warning, "Expected kind %ls, got item of kind %ls",
-				*GetPromptContextItemKindName(Kind), *GetPromptContextItemKindName(Item->get_kind()));
-			continue;
-		}
-		Filtered.Add(Item);
-	}
-	return Navigate(Kind, Filtered);
+    if (!CanNavigateToKind(Kind))
+    {
+        return false;
+    }
+    TArray<rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>> Filtered;
+    for (const rd::Wrapper<JetBrains::EditorPlugin::PromptContextItem>& Item : Items)
+    {
+        if (Item->get_kind() != Kind)
+        {
+            RIDERLINK_LOG(FLogRiderAgentPromptModule, Warning, "Expected kind %ls, got item of kind %ls",
+                          *GetPromptContextItemKindName(Kind), *GetPromptContextItemKindName(Item->get_kind()));
+            continue;
+        }
+        Filtered.Add(Item);
+    }
+    return Navigate(Kind, Filtered);
 }

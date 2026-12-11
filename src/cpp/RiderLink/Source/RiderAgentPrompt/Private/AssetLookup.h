@@ -11,9 +11,9 @@
 
 namespace AssetLookup
 {
-	/**
-	 * Finds an asset by its object path or by its package name (/Game/Maps/Foo).
-	 * @return an invalid FAssetData if there is no such asset.
-	 */
-	FAssetData FindAsset(const FString& Path);
+    /**
+     * Finds an asset by its object path or by its package name (/Game/Maps/Foo).
+     * @return an invalid FAssetData if there is no such asset.
+     */
+    FAssetData FindAsset(const FString& Path);
 };
