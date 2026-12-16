@@ -15,13 +15,11 @@ namespace RiderPlugin.UnrealLink.Install
         new RiderBundledProductArtifact(
           UnrealLinkInRiderProduct.ProductTechnicalName,
           UnrealLinkInRiderProduct.ThisSubplatformName,
-          RiderLocations.DotFilesFolder,
-          allowCommonPluginFiles: false),
+          RiderLocations.DotFilesFolder),
         new RiderBundledProductArtifact(
           UnrealLinkInRiderProduct.EditorPlugin.ProductTechnicalName,
           UnrealLinkInRiderProduct.EditorPlugin.EditorSubplatformName,
-          UnrealLinkInRiderProduct.EditorPlugin.EditorFolder,
-          allowCommonPluginFiles: false)
+          UnrealLinkInRiderProduct.EditorPlugin.EditorFolder)
       };
     }
   }
